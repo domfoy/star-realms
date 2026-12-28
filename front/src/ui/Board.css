@@ -1,0 +1,396 @@
+/* --u is 1% of the width of a 16:9 window: 12.8px at 1280x720. */
+.board {
+  --u: min(1vw, 1.7778vh);
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template:
+    "top    top    opponent-piles" calc(8.3 * var(--u))
+    "market market panels" calc(16.8 * var(--u))
+    "bases  middle piles" calc(8.8 * var(--u))
+    "bases  hand   main" minmax(0, 1fr)
+    / calc(18.3 * var(--u)) minmax(0, 1fr) calc(16 * var(--u));
+  gap: calc(0.9 * var(--u));
+  box-sizing: border-box;
+  padding: calc(0.9 * var(--u));
+  overflow: hidden;
+  background: radial-gradient(1px 1px at 20% 30%, #fff, transparent),
+    radial-gradient(1px 1px at 71% 12%, #cfe0ff, transparent),
+    radial-gradient(1.5px 1.5px at 44% 78%, #fff, transparent),
+    radial-gradient(1px 1px at 88% 64%, #fff, transparent),
+    radial-gradient(1px 1px at 9% 86%, #ffe9c9, transparent),
+    radial-gradient(ellipse at 75% 90%, #1d1a4a 0%, transparent 55%),
+    radial-gradient(ellipse at 15% 20%, #10264a 0%, transparent 50%), #05070f;
+  background-size:
+    190px 170px,
+    230px 260px,
+    310px 280px,
+    270px 210px,
+    350px 330px,
+    auto,
+    auto,
+    auto;
+  color: #f3f6ff;
+  font-family: system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font-size: calc(1.15 * var(--u));
+  user-select: none;
+}
+
+/* A line of cards that overlap as soon as they lack room: each slot shrinks,
+   its card does not, and the last one stays whole. */
+.fan {
+  display: flex;
+  min-width: 0;
+  gap: 0;
+}
+
+.slot {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-right: calc(0.5 * var(--u));
+}
+
+.slot:last-of-type {
+  flex-shrink: 0;
+  padding-right: 0;
+}
+
+.slot__copy {
+  position: absolute;
+  top: 38%;
+  left: 0;
+  width: calc(6.2 * var(--u));
+  padding: calc(0.15 * var(--u)) 0;
+  background: #fff;
+  color: #10141f;
+  font-size: calc(0.85 * var(--u));
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Top line. The free space on the left belongs to the menu button. */
+.board__top {
+  grid-area: top;
+  display: flex;
+  padding-left: calc(9.5 * var(--u));
+}
+
+.board__opponent {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: calc(1.2 * var(--u));
+  min-width: 0;
+}
+
+.board__opponent > section {
+  flex: 1;
+}
+
+.board__opponent .card,
+.board__bases .card {
+  --card-w: calc(6.2 * var(--u));
+}
+
+.hidden-hand {
+  position: relative;
+  flex: none;
+  max-width: calc(14 * var(--u));
+  min-width: calc(5 * var(--u));
+}
+
+.hidden-hand .slot {
+  flex-basis: calc(2.7 * var(--u));
+  padding: 0;
+}
+
+.hidden-hand .slot:last-of-type {
+  flex-basis: auto;
+}
+
+.card-back {
+  display: block;
+  box-sizing: border-box;
+  width: calc(5 * var(--u));
+  height: calc(7 * var(--u));
+  border: calc(0.2 * var(--u)) solid #8c9ac0;
+  border-radius: calc(0.5 * var(--u));
+  background: radial-gradient(circle, #7f8fbd 0 12%, transparent 13%),
+    repeating-radial-gradient(circle, #1c2747 0 14%, #26345d 15% 28%);
+}
+
+/* Piles */
+.board__opponent-piles {
+  grid-area: opponent-piles;
+}
+
+.board__piles {
+  display: flex;
+  gap: calc(1.2 * var(--u));
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.pile {
+  position: relative;
+  flex: none;
+}
+
+.board__piles .card,
+.board__piles .card-back,
+.board__piles .pile__empty {
+  --card-w: calc(5.7 * var(--u));
+  --card-h: calc(8 * var(--u));
+  width: var(--card-w);
+  height: var(--card-h);
+}
+
+.pile__empty {
+  display: block;
+  box-sizing: border-box;
+  width: calc(5 * var(--u));
+  height: calc(7 * var(--u));
+  border: calc(0.15 * var(--u)) dashed #5d6a8c;
+  border-radius: calc(0.5 * var(--u));
+}
+
+.pile__count {
+  position: absolute;
+  right: calc(-0.6 * var(--u));
+  bottom: calc(-0.2 * var(--u));
+  min-width: calc(1.3 * var(--u));
+  padding: calc(0.15 * var(--u)) calc(0.35 * var(--u));
+  border: 1px solid #c9d4f0;
+  border-radius: calc(1 * var(--u));
+  background: #05070f;
+  font-size: calc(1.2 * var(--u));
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+}
+
+/* Trade row */
+.board__market .pile .card + .pile__count {
+  right: calc(0.4 * var(--u));
+  bottom: calc(0.4 * var(--u));
+}
+
+.board__market {
+  grid-area: market;
+  display: flex;
+  gap: calc(0.7 * var(--u));
+  align-items: center;
+  justify-content: center;
+}
+
+.board__market .card {
+  --card-w: calc(12 * var(--u));
+}
+
+.board__row {
+  display: flex;
+  gap: calc(0.7 * var(--u));
+}
+
+.board__empty-slot {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: calc(12 * var(--u));
+  height: calc(16.8 * var(--u));
+  border: calc(0.15 * var(--u)) dashed #5d6a8c;
+  border-radius: calc(0.6 * var(--u));
+  color: #a5b1cf;
+}
+
+/* Players */
+.board__panels {
+  grid-area: panels;
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.9 * var(--u));
+}
+
+.panel {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  column-gap: calc(0.6 * var(--u));
+  min-height: 0;
+  padding: 0 calc(1 * var(--u));
+  border: calc(0.15 * var(--u)) solid #45537a;
+  border-radius: calc(0.8 * var(--u));
+  background: #121a30;
+}
+
+.panel--active {
+  border-color: #c9d4f0;
+  background: #1c2848;
+}
+
+.panel--attackable {
+  border-color: #ff4b3e;
+  box-shadow: 0 0 calc(0.9 * var(--u)) calc(0.35 * var(--u)) #ff4b3e;
+}
+
+.panel__name {
+  overflow: hidden;
+  font-size: calc(1.35 * var(--u));
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel__authority {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  font-size: calc(5.4 * var(--u));
+  line-height: 1;
+}
+
+.panel__turn {
+  color: #b9c3da;
+  font-size: calc(1.05 * var(--u));
+}
+
+.panel__badge {
+  position: absolute;
+  bottom: calc(-0.4 * var(--u));
+  left: calc(-0.4 * var(--u));
+  display: grid;
+  place-items: center;
+  width: calc(2 * var(--u));
+  height: calc(2 * var(--u));
+  border: calc(0.12 * var(--u)) solid #fff;
+  border-radius: 50%;
+  background: #c3180f;
+  font-size: calc(1.4 * var(--u));
+}
+
+/* Your side. The free space under the bases belongs to undo and redo. */
+.board__bases {
+  grid-area: bases;
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.5 * var(--u));
+  min-height: 0;
+  padding-bottom: calc(4 * var(--u));
+}
+
+.board__middle {
+  grid-area: middle;
+  display: flex;
+  gap: calc(1.2 * var(--u));
+  align-items: center;
+  min-width: 0;
+}
+
+.board__middle .fan {
+  flex: 1;
+  justify-content: center;
+}
+
+.board__middle .card {
+  --card-w: calc(6.2 * var(--u));
+}
+
+.pools {
+  display: flex;
+  flex: none;
+  gap: calc(0.9 * var(--u));
+  font-size: calc(4.8 * var(--u));
+  line-height: 1;
+}
+
+.board__hand {
+  grid-area: hand;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: calc(0.3 * var(--u));
+}
+
+.board__hand .card {
+  --card-w: calc(11.7 * var(--u));
+}
+
+.board__main {
+  grid-area: main;
+  display: flex;
+  align-items: flex-end;
+}
+
+.main-button {
+  width: 100%;
+  height: calc(5.5 * var(--u));
+  border: calc(0.2 * var(--u)) solid #fff;
+  border-radius: calc(0.8 * var(--u));
+  background: #1f4fb8;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: calc(2 * var(--u));
+  font-weight: 800;
+}
+
+.main-button--attack {
+  background: #b3170f;
+}
+
+.main-button--endTurn {
+  background: #2b3550;
+}
+
+.main-button:hover {
+  filter: brightness(1.2);
+}
+
+.main-button:focus-visible,
+.ability-menu button:focus-visible {
+  outline: calc(0.25 * var(--u)) solid #ffe45c;
+  outline-offset: calc(0.1 * var(--u));
+}
+
+/* Menu of a card's abilities, above the card */
+.ability-menu__backdrop {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+}
+
+.ability-menu {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + 0.6 * var(--u));
+  left: 0;
+  display: grid;
+  gap: calc(0.5 * var(--u));
+  box-sizing: border-box;
+  width: max(calc(22 * var(--u)), 220px);
+  padding: calc(0.6 * var(--u));
+  border: 1px solid #c9d4f0;
+  border-radius: calc(0.8 * var(--u));
+  background: #0b0f1b;
+  box-shadow: 0 calc(0.4 * var(--u)) calc(2 * var(--u)) #000;
+}
+
+.ability-menu button {
+  padding: calc(0.8 * var(--u));
+  border: 1px solid #45537a;
+  border-radius: calc(0.5 * var(--u));
+  background: #1c2848;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: max(calc(1.2 * var(--u)), 12px);
+  text-align: left;
+}
+
+.ability-menu button:hover {
+  background: #2b3c6b;
+}

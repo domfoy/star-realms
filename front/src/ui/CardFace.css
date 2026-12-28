@@ -1,0 +1,355 @@
+.icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: middle;
+  overflow: visible;
+}
+
+/* Everything in a card is sized in em, from the card's short side. */
+.card {
+  --card-w: 12em;
+  --card-h: calc(var(--card-w) * 1.4);
+  --faction: #98a2b8;
+  --faction-dark: #3a4256;
+  position: relative;
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--card-w);
+  height: var(--card-h);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.6em;
+  background: none;
+  color: #f3f6ff;
+  font-family: inherit;
+  font-size: calc(var(--card-w) * 0.077);
+  line-height: 1.18;
+  text-align: center;
+}
+
+.card--base {
+  width: var(--card-h);
+  height: var(--card-w);
+}
+
+.card--sideways {
+  width: var(--card-w);
+  height: var(--card-h);
+}
+
+.card--small {
+  font-size: calc(var(--card-w) * 0.125);
+}
+
+.card--blob {
+  --faction: #58d168;
+  --faction-dark: #14552a;
+}
+
+.card--machine-cult {
+  --faction: #f8604a;
+  --faction-dark: #7c1d1d;
+}
+
+.card--star-empire {
+  --faction: #ffd04a;
+  --faction-dark: #6f4f08;
+}
+
+.card--trade-federation {
+  --faction: #6fb4ff;
+  --faction-dark: #173f86;
+}
+
+.card__face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 0.2em solid var(--faction);
+  border-radius: inherit;
+  background: var(--faction-dark);
+}
+
+.card--sideways .card__face {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: var(--card-h);
+  height: var(--card-w);
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+.card__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3em;
+  min-height: 2.7em;
+  padding: 0.15em 0.3em;
+  background: #0b0f1b;
+}
+
+.card--small .card__header {
+  min-height: 0;
+  padding: 0.2em 0.25em;
+}
+
+.card__symbol,
+.card__emblem,
+.ability--ally .ability__mark {
+  color: var(--faction);
+}
+
+.card__symbol {
+  font-size: 1.6em;
+  line-height: 1;
+}
+
+.card__title {
+  flex: 1;
+  min-width: 0;
+  text-align: left; /* still readable under the next card of a hand */
+}
+
+.card__name {
+  display: block;
+  font-size: 1.08em;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.card--small .card__name {
+  font-size: 1em;
+}
+
+.card__type {
+  display: block;
+  color: #b9c3da;
+  font-size: 0.82em;
+}
+
+.card__cost {
+  font-size: 2em;
+  line-height: 1;
+}
+
+.card__art {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  background: radial-gradient(
+    ellipse at 50% 120%,
+    var(--faction-dark),
+    #0a0e1a 95%
+  );
+}
+
+.card__emblem {
+  display: flex;
+  height: 78%;
+  max-height: 5.5em;
+  aspect-ratio: 1;
+}
+
+.card__emblem .icon {
+  width: 100%;
+  height: 100%;
+}
+
+.card--small .card__cost {
+  position: absolute;
+  top: 0.1em;
+  right: 0.1em;
+  font-size: 1.7em;
+}
+
+.card__defense {
+  position: absolute;
+  top: 50%;
+  right: 0.5em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15em;
+  transform: translateY(-50%);
+}
+
+.card__defense .icon {
+  font-size: 2.5em;
+}
+
+.card__outpost {
+  font-size: 0.85em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.card--small .card__defense {
+  top: 0.15em;
+  right: auto;
+  left: 0.2em;
+  gap: 0;
+  transform: none;
+}
+
+.card--small .card__defense .icon {
+  font-size: 1.9em;
+}
+
+.card--small .card__outpost {
+  font-size: 0.72em;
+  letter-spacing: 0;
+}
+
+.card__text {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  background: #0b0f1b;
+}
+
+.ability {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.9em;
+  padding: 0.25em 0.35em;
+}
+
+.ability + .ability {
+  border-top: 1px solid var(--faction);
+}
+
+.ability--primary {
+  display: block;
+}
+
+.ability .icon {
+  margin: 0 0.05em;
+  font-size: 1.7em;
+}
+
+.ability--primary .icon {
+  font-size: 2.3em;
+}
+
+/* Scout and Viper have nothing else to say. */
+.card--unaligned .ability--primary:only-child .icon {
+  margin: 0.05em;
+  font-size: 3.6em;
+}
+
+.card--small .ability {
+  min-height: 0;
+  padding: 0.12em 0.15em;
+}
+
+.card--small .ability .icon {
+  font-size: 1.6em;
+}
+
+.card--small .ability__mark .icon {
+  font-size: 1.2em;
+}
+
+.ability__effects {
+  flex: 1;
+}
+
+.card__sentence {
+  display: block;
+}
+
+/* A base has less height for its text, but longer lines. */
+.card--base .ability {
+  min-height: 0;
+  padding: 0.15em 0.35em;
+}
+
+.card--base .ability--primary .icon {
+  font-size: 1.9em;
+}
+
+.card--base .card__sentence {
+  display: inline;
+}
+
+.card--small.card--base .ability .icon {
+  font-size: 1.4em;
+}
+
+.card__or {
+  padding: 0 0.2em;
+}
+
+/* Glow: a ring, and for the red ones a badge that says why. */
+.card--glow-pick {
+  box-shadow:
+    0 0 0 0.16em #fffbe0,
+    0 0 0.7em 0.35em #ffe45c;
+}
+
+.card--glow-attack,
+.card--glow-scrap {
+  box-shadow:
+    0 0 0 0.18em #ff4b3e,
+    0 0 0.8em 0.4em #ff4b3e;
+}
+
+.card--glow-scrap {
+  box-shadow: 0 0 0.8em 0.4em #ff4b3e;
+  outline: 0.2em dashed #ffb3ab;
+}
+
+.card--selected {
+  box-shadow: 0 0 0 0.3em #fff;
+}
+
+.card--dimmed {
+  filter: brightness(0.45);
+}
+
+button.card {
+  cursor: pointer;
+}
+
+button.card:hover .card__face {
+  filter: brightness(1.18);
+}
+
+button.card:focus-visible {
+  outline: 0.25em solid #fff;
+  outline-offset: 0.1em;
+}
+
+.card__badge {
+  position: absolute;
+  bottom: -0.35em;
+  left: -0.35em;
+  display: grid;
+  place-items: center;
+  width: 1.9em;
+  height: 1.9em;
+  border: 0.12em solid #fff;
+  border-radius: 50%;
+  background: #c3180f;
+  color: #fff;
+}
+
+.card__badge .icon {
+  font-size: 1.3em;
+}
+
+.card__badge--check {
+  background: #12733a;
+}

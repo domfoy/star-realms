@@ -1,0 +1,276 @@
+import {
+  defOf,
+  needsDecision,
+  type Action,
+  type CardId,
+  type GameView,
+  type InPlayCard,
+  type MainButton,
+  type PlayerId,
+  type PlayerView,
+} from "../engine";
+import type { MatchView } from "../match/match";
+
+/** Copies of a card, numbered from `from`: "scout#1", "scout#2"... */
+function copies(defId: string, count: number, from = 1): CardId[] {
+  return Array.from({ length: count }, (_, n) => `${defId}#${from + n}`);
+}
+
+/** A card whose abilities are all used, except those named. */
+function inPlay(
+  id: CardId,
+  patch: Partial<InPlayCard["abilities"]> = {},
+): InPlayCard {
+  const def = defOf(id);
+  return {
+    id,
+    copyOf: null,
+    abilities: {
+      primary: def.primary.length === 0 ? "none" : "used",
+      ally: def.ally.length === 0 ? "none" : "waiting",
+      scrap: def.scrap.length === 0 ? "none" : "available",
+      ...patch,
+    },
+    offered: needsDecision(def.primary),
+  };
+}
+
+function player(id: PlayerId, patch: Partial<PlayerView>): PlayerView {
+  return {
+    id,
+    side: Number(id),
+    authority: 50,
+    trade: 0,
+    combat: 0,
+    hand: null,
+    handCount: patch.hand?.length ?? 5,
+    deckCount: 5,
+    discard: [],
+    inPlay: [],
+    pendingDiscards: 0,
+    ...patch,
+  };
+}
+
+/** The view of the player "0", whose turn it is. */
+function board(
+  you: Partial<PlayerView>,
+  opponent: Partial<PlayerView>,
+  game: Pick<GameView, "tradeRow" | "legal"> & { mainButton: MainButton },
+): MatchView {
+  return {
+    setup: {
+      id: "demo",
+      seats: [
+        { name: "Player", kind: "human" },
+        { name: "Computer", kind: "computer" },
+      ],
+      undo: "turn",
+    },
+    game: {
+      you: "0",
+      active: "0",
+      turnNumber: 9,
+      phase: "main",
+      players: [player("0", you), player("1", opponent)],
+      tradeDeckCount: 62,
+      explorer: "explorer#10",
+      explorerCount: 8,
+      scrapHeap: [],
+      choice: null,
+      waitingFor: "0",
+      result: null,
+      ...game,
+    },
+    log: [],
+    canUndo: true,
+    canRedo: false,
+  };
+}
+
+const playCards = (cards: CardId[]): Action[] =>
+  cards.map((card) => ({ type: "playCard", card }));
+const acquire = (...cards: CardId[]): Action[] =>
+  cards.map((card) => ({ type: "acquire", card }));
+/** The scrap ability of each of these cards that has one. */
+const scraps = (cards: InPlayCard[]): Action[] =>
+  cards
+    .filter((card) => card.abilities.scrap === "available")
+    .map(({ id }) => ({ type: "useAbility", card: id, ability: "scrap" }));
+
+function start(): MatchView {
+  const hand = ["viper#1", ...copies("scout", 3), "viper#2"];
+  return board(
+    { authority: 48, hand, deckCount: 2, discard: copies("scout", 3, 4) },
+    { deckCount: 4, discard: ["viper#3"] },
+    {
+      tradeRow: [
+        "spaceStation#1",
+        "stealthNeedle#1",
+        "freighter#1",
+        "brainWorld#1",
+        "battlecruiser#1",
+      ],
+      legal: [...playCards(hand), { type: "playAll" }, { type: "endTurn" }],
+      mainButton: "playAll",
+    },
+  );
+}
+
+function middle(): MatchView {
+  const hand = ["scout#1", "embassyYacht#1", "tradingPost#2"];
+  const cards = [
+    inPlay("recyclingStation#1", { primary: "available" }),
+    inPlay("blobWheel#1"),
+    inPlay("patrolMech#1", { ally: "available" }),
+    inPlay("tradeBot#1", { ally: "used" }),
+    inPlay("ram#1"),
+    { ...inPlay("stealthNeedle#1"), copyOf: "cutter" },
+  ];
+  return board(
+    {
+      authority: 33,
+      trade: 4,
+      combat: 7,
+      hand,
+      inPlay: cards,
+      discard: ["battleMech#1"],
+    },
+    {
+      authority: 45,
+      inPlay: [inPlay("warWorld#1"), inPlay("theHive#1")],
+      discard: ["portOfCall#1"],
+    },
+    {
+      tradeRow: [
+        "cutter#2",
+        "blobDestroyer#1",
+        null,
+        "machineBase#1",
+        "federationShuttle#1",
+      ],
+      legal: [
+        ...playCards(hand),
+        { type: "playAll" },
+        { type: "useAbility", card: "recyclingStation#1", ability: "primary" },
+        { type: "useAbility", card: "patrolMech#1", ability: "ally" },
+        ...scraps(cards),
+        ...acquire(
+          "explorer#10",
+          "cutter#2",
+          "blobDestroyer#1",
+          "federationShuttle#1",
+        ),
+        { type: "attackBase", card: "warWorld#1" },
+        { type: "endTurn" },
+      ],
+      mainButton: "playAll",
+    },
+  );
+}
+
+function endTurn(): MatchView {
+  const cards = [
+    inPlay("tradingPost#1", { primary: "available" }),
+    inPlay("imperialFrigate#1"),
+    inPlay("battleMech#1"),
+    inPlay("commandShip#1"),
+    inPlay("freighter#1"),
+    inPlay("explorer#1"),
+    inPlay("scout#1"),
+  ];
+  return board(
+    {
+      authority: 25,
+      hand: [],
+      inPlay: cards,
+      deckCount: 6,
+      discard: ["embassyYacht#1"],
+    },
+    { authority: 24, deckCount: 8, discard: ["scout#9"], pendingDiscards: 1 },
+    {
+      tradeRow: [
+        "tradeBot#1",
+        "blobFighter#1",
+        "blobWorld#1",
+        "missileMech#1",
+        "mechWorld#1",
+      ],
+      legal: [
+        { type: "useAbility", card: "tradingPost#1", ability: "primary" },
+        ...scraps(cards),
+        { type: "endTurn" },
+      ],
+      mainButton: "endTurn",
+    },
+  );
+}
+
+function crowded(): MatchView {
+  const hand = [
+    ...copies("scout", 3),
+    "federationShuttle#1",
+    "junkyard#1",
+    "embassyYacht#1",
+    "royalRedoubt#1",
+    "commandShip#1",
+    "supplyBot#1",
+    "viper#1",
+  ];
+  const cards = [
+    ...["blobWheel#1", "barterWorld#1", "fleetHq#1"],
+    ...["centralOffice#1", "defenseCenter#1", "mechWorld#1"],
+    ...["battlecruiser#1", "corvette#1", "corvette#2", "dreadnaught#1"],
+    ...["imperialFrigate#1", "surveyShip#1", "mothership#1", "ram#1"],
+    ...["blobFighter#1", "cutter#1", "explorer#1", "tradeEscort#1"],
+  ].map((id) => inPlay(id));
+  return board(
+    {
+      authority: 104,
+      trade: 12,
+      combat: 38,
+      hand,
+      inPlay: cards,
+      deckCount: 14,
+      discard: ["tradePod#1"],
+    },
+    {
+      authority: 61,
+      handCount: 10,
+      deckCount: 21,
+      inPlay: [
+        ...["blobWheel#2", "theHive#1", "blobWheel#3"],
+        ...["barterWorld#2", "portOfCall#1", "recyclingStation#1"],
+      ].map((id) => inPlay(id)),
+      discard: ["battleStation#1"],
+    },
+    {
+      tradeRow: [
+        "blobCarrier#1",
+        "battleStation#2",
+        "battlePod#1",
+        "warWorld#1",
+        "patrolMech#1",
+      ],
+      legal: [
+        ...playCards(hand),
+        { type: "playAll" },
+        ...scraps(cards),
+        ...acquire("explorer#10", "blobCarrier#1", "battleStation#2"),
+        ...acquire("battlePod#1", "warWorld#1", "patrolMech#1"),
+        { type: "attackBase", card: "portOfCall#1" },
+        { type: "attackBase", card: "recyclingStation#1" },
+        { type: "endTurn" },
+      ],
+      mainButton: "playAll",
+    },
+  );
+}
+
+/** Boards to look at during development, by name. */
+export const demoBoards: ReadonlyMap<string, MatchView> = new Map([
+  ["start", start()],
+  ["middle", middle()],
+  ["endTurn", endTurn()],
+  ["crowded", crowded()],
+]);
