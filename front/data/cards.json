@@ -109,7 +109,7 @@
     "type": "Base",
     "cost": "8",
     "text": "Add 5 Combat OR Draw a card for each Blob card that you've played this turn.",
-    "defense": "",
+    "defense": "7",
     "name": "blobWorld"
   },
   {
