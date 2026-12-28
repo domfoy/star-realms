@@ -37,10 +37,11 @@ export function showView(view: MatchView, { busy = false } = {}) {
       onNewGame={onNewGame}
     />
   );
-  const { rerender } = render(board(view, busy));
+  const { rerender, unmount } = render(board(view, busy));
   const update = (next: MatchView, isBusy = busy) =>
     rerender(board(next, isBusy));
-  return { ...handlers, onNewGame, view, update, user: userEvent.setup() };
+  const user = userEvent.setup();
+  return { ...handlers, onNewGame, view, update, unmount, user };
 }
 
 /** A match whose current position is `state`. */

@@ -11,6 +11,8 @@ import "./CardZoom.css";
 
 const HOVER_DELAY = 300;
 const LONG_PRESS = 400;
+/** A click that ends a long press comes at once, or never. */
+const CLICK_AFTER_PRESS = 100;
 
 interface Zoomed {
   card: CardId;
@@ -78,10 +80,14 @@ export function useCardZoom() {
     onPointerUp() {
       if (touching.current) close();
       touching.current = false;
+      setTimeout(() => {
+        longPressed.current = false;
+      }, CLICK_AFTER_PRESS);
     },
     onPointerCancel() {
       close();
       touching.current = false;
+      longPressed.current = false;
     },
     /** No menu of the browser over the enlarged card. */
     onContextMenu(event: MouseEvent) {

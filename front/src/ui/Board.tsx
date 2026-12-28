@@ -64,18 +64,27 @@ export function Board(props: {
 
   const [open, setOpen] = useState<"menu" | PlayerId | null>(null);
   const opened = players.find((p) => p.id === open);
+  // A card's ability menu closes once the legal actions it was opened for change.
+  const [menuOf, setMenuOf] = useState<{ card: CardId; legal: string } | null>(
+    null,
+  );
+  const abilitiesOf =
+    menuOf?.legal === JSON.stringify(legal) ? menuOf.card : null;
   const position = JSON.stringify([game, view.log.length]);
-  const { send, dropSecondClick } = useSendOnce(position);
+  const { send, sendInSeries, sendFromMainButton, dropSecondClick } =
+    useSendOnce(position);
   const picking = usePicking(choice, position);
   const { handlers: zoomHandlers, endsLongPress, zoom } = useCardZoom();
   const act = (action: Action) => send(() => handlers.act(action));
-  const undo = () => send(handlers.undo);
-  const redo = () => send(handlers.redo);
+  const undo = () => sendInSeries(handlers.undo);
+  const redo = () => sendInSeries(handlers.redo);
+  const windowOpen = open !== null || abilitiesOf !== null;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!event.ctrlKey && !event.metaKey) return;
-      if (event.key.toLowerCase() !== "z" || open !== null) return;
+      if (event.key.toLowerCase() !== "z" || windowOpen) return;
+      if (isTextField(event.target)) return;
       event.preventDefault();
       if (event.shiftKey ? canRedo : canUndo) (event.shiftKey ? redo : undo)();
     };
@@ -100,7 +109,16 @@ export function Board(props: {
   };
 
   const cardInPlay = (card: InPlayCard) => (
-    <CardInPlay key={card.id} {...{ card, game, picking, act }} />
+    <CardInPlay
+      key={card.id}
+      {...{ card, game, picking, act }}
+      menuOpen={abilitiesOf === card.id}
+      onMenu={(isOpen) =>
+        setMenuOf(
+          isOpen ? { card: card.id, legal: JSON.stringify(legal) } : null,
+        )
+      }
+    />
   );
 
   const piles = (player: PlayerView, owner: string) => {
@@ -226,7 +244,11 @@ export function Board(props: {
           <button
             type="button"
             className={`main-button main-button--${game.mainButton}`}
-            onClick={() => act(mainAction)}
+            onClick={(event) =>
+              sendFromMainButton(event, mainButton.label, () =>
+                handlers.act(mainAction),
+              )
+            }
           >
             {mainButton.label}
           </button>
@@ -258,6 +280,7 @@ export function Board(props: {
         <ChoicePanel
           key={position}
           {...{ choice, game, names, picking, act }}
+          covered={windowOpen || zoom !== null}
         />
       )}
       <Labels view={view} />
@@ -284,6 +307,14 @@ export function Board(props: {
       )}
       {zoom}
     </main>
+  );
+}
+
+/** Where Ctrl+Z belongs to the text being typed. */
+function isTextField(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest("input, textarea, select, [contenteditable]") !== null
   );
 }
 

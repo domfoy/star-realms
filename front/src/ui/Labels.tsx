@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CardId, GameEvent } from "../engine";
 import type { LogEntry, MatchView } from "../match/match";
 import { RESOURCE_NAMES } from "./cardText";
@@ -23,6 +23,7 @@ export function Labels({ view }: { view: MatchView }) {
   const seen = useRef({ match: setup.id, log });
   const layer = useRef<HTMLDivElement>(null);
   const nextId = useRef(0);
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const [labels, setLabels] = useState<Label[]>([]);
 
   // Before the screen is painted, but once the cards are in their new places.
@@ -38,12 +39,18 @@ export function Labels({ view }: { view: MatchView }) {
     // After an undo, what was gained is gone.
     const undone = known < before.log.length;
     setLabels((shown) => (undone ? added : [...shown, ...added]));
-    if (added.length > 0)
-      setTimeout(
-        () => setLabels((shown) => shown.filter((l) => !added.includes(l))),
-        SHOWN_FOR,
-      );
+    if (added.length === 0) return;
+    const timer = setTimeout(() => {
+      timers.current.delete(timer);
+      setLabels((shown) => shown.filter((label) => !added.includes(label)));
+    }, SHOWN_FOR);
+    timers.current.add(timer);
   }, [setup.id, log]);
+
+  useEffect(() => {
+    const running = timers.current;
+    return () => running.forEach((timer) => clearTimeout(timer));
+  }, []);
 
   return (
     <div ref={layer} className="labels" aria-hidden="true">

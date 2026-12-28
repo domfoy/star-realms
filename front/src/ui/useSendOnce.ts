@@ -2,8 +2,10 @@ import { useRef, type MouseEvent } from "react";
 
 /** After this long without a new position, what was sent has been refused. */
 const GIVE_UP_AFTER = 500;
-/** Two clicks closer than this, in one place, are a double click. */
+/** How long the second click of a double click stays harmless. */
 const DOUBLE_CLICK = 300;
+/** Longer where the same place now does something else: systems accept this. */
+const SLOW_DOUBLE_CLICK = 500;
 
 /**
  * Lets one thing be sent per position of the match: whatever comes next is
@@ -12,19 +14,37 @@ const DOUBLE_CLICK = 300;
 export function useSendOnce(position: string) {
   const sentFrom = useRef<{ position: string } | null>(null);
   const lastSent = useRef<object | null>(null);
+  const lastPressed = useRef<{ label: string } | null>(null);
+
+  /** Whether it was sent. */
+  const trySend = (run: () => void): boolean => {
+    if (sentFrom.current?.position === position) return false;
+    remember(sentFrom, { position }, GIVE_UP_AFTER);
+    run();
+    return true;
+  };
 
   const send = (run: () => void) => {
-    if (sentFrom.current?.position === position) return;
-    const sent = { position };
-    sentFrom.current = sent;
-    lastSent.current = sent;
-    setTimeout(() => {
-      if (lastSent.current === sent) lastSent.current = null;
-    }, DOUBLE_CLICK);
-    setTimeout(() => {
-      if (sentFrom.current === sent) sentFrom.current = null;
-    }, GIVE_UP_AFTER);
-    run();
+    if (trySend(run)) remember(lastSent, {}, DOUBLE_CLICK);
+  };
+
+  /** For undo and redo: each click of a fast series counts. */
+  const sendInSeries = (run: () => void) => {
+    trySend(run);
+  };
+
+  /** For the main button, whose `label` and action follow the position. */
+  const sendFromMainButton = (
+    event: MouseEvent,
+    label: string,
+    run: () => void,
+  ) => {
+    const before = lastPressed.current;
+    if (event.detail > 1 && before && before.label !== label) return;
+    send(() => {
+      remember(lastPressed, { label }, SLOW_DOUBLE_CLICK);
+      run();
+    });
   };
 
   /**
@@ -35,5 +55,13 @@ export function useSendOnce(position: string) {
     if (event.detail > 1 && lastSent.current) event.stopPropagation();
   };
 
-  return { send, dropSecondClick };
+  return { send, sendInSeries, sendFromMainButton, dropSecondClick };
+}
+
+/** Holds a value for `ms`, unless another one takes its place. */
+function remember<T>(ref: { current: T | null }, value: T, ms: number): void {
+  ref.current = value;
+  setTimeout(() => {
+    if (ref.current === value) ref.current = null;
+  }, ms);
 }

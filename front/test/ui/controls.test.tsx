@@ -1,13 +1,14 @@
 import { readFileSync, readdirSync } from "node:fs";
 import {
   act as flush,
+  createEvent,
   fireEvent,
   screen,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import type { GameEvent } from "../../src/engine";
+import type { Action, GameEvent } from "../../src/engine";
 import {
   viewMatch,
   type LogEntry,
@@ -108,6 +109,72 @@ test("a double click on the main button does one thing", async () => {
   expect(button("Attack")).toBeTruthy();
 });
 
+/** Clicks a button again as the browser reports a double click. */
+const secondClick = (name: string) =>
+  fireEvent.click(button(name), { detail: 2 });
+
+test("a slow double click on Play all does not attack, a later click does", () => {
+  vi.useFakeTimers();
+  const { sent } = playBoard(matchOf(game({ hand: ["viper"] })));
+  fireEvent.click(button("Play all"), { detail: 1 });
+  wait(450);
+  secondClick("Attack");
+  expect(sent.mock.calls).toEqual([[{ type: "playAll" }]]);
+  wait(50);
+  secondClick("Attack");
+  expect(sent).toHaveBeenCalledTimes(2);
+});
+
+test("the main button waits less for the same action again", () => {
+  vi.useFakeTimers();
+  const state = game({ hand: ["scout"] });
+  const { act: sent, update } = showBoard(state);
+  fireEvent.click(button("Play all"), { detail: 1 });
+  update(viewOf(matchOf({ ...state, rng: 2, scrapHeap: ["ram#2"] })));
+  wait(350);
+  secondClick("Play all");
+  expect(sent).toHaveBeenCalledTimes(2);
+});
+
+test("a fast series of undos and redos is not half ignored", async () => {
+  const start = matchOf(game({ hand: ["scout", "viper", "ram"] }));
+  const cards = ["scout#1", "viper#1", "ram#1"];
+  const { sent } = playBoard(
+    play(start, ...cards.map((card): Action => ({ type: "playCard", card }))),
+  );
+  fireEvent.click(button("Undo"), { detail: 1 });
+  fireEvent.click(button("Undo"), { detail: 2 });
+  fireEvent.click(button("Undo"), { detail: 3 });
+  fireEvent.click(button("Redo"), { detail: 1 });
+  fireEvent.click(button("Redo"), { detail: 2 });
+  expect(sent.mock.calls.flat()).toEqual([
+    "undo",
+    "undo",
+    "undo",
+    "redo",
+    "redo",
+  ]);
+});
+
+test("the keys leave an ability menu and text fields alone", async () => {
+  const view = viewOf(matchOf(game({ bases: ["tradingPost"] })));
+  const { undo, user } = showView({ ...view, canUndo: true });
+  await user.click(button(/^Trading Post/));
+  await user.keyboard("{Control>}z{/Control}");
+  expect(undo).not.toHaveBeenCalled();
+  await user.keyboard("{Escape}");
+
+  const field = document.createElement("input");
+  document.body.append(field);
+  field.focus();
+  // `fireEvent` returns false when the browser's own undo is prevented.
+  expect(fireEvent.keyDown(field, { key: "z", ctrlKey: true })).toBe(true);
+  field.remove();
+  expect(undo).not.toHaveBeenCalled();
+  await user.keyboard("{Control>}z{/Control}");
+  expect(undo).toHaveBeenCalledTimes(1);
+});
+
 test("clicks are ignored until the view changes", () => {
   const state = game({ hand: ["scout", "viper"], trade: 2 });
   const { act: sent, undo, update, view } = showBoard(state);
@@ -162,6 +229,16 @@ test("after a refusal the controls come back within 500 ms", () => {
 // Zoom
 
 const zoom = () => screen.queryByRole("tooltip");
+
+/** One event of a finger. jsdom has no `pointerType` of its own. */
+function touch(
+  card: HTMLElement,
+  type: "pointerDown" | "pointerUp" | "pointerCancel",
+) {
+  const event = createEvent[type](card);
+  Object.defineProperty(event, "pointerType", { value: "touch" });
+  fireEvent(card, event);
+}
 
 /** A mouse or a finger, with fake timers. */
 function pointer() {
@@ -247,6 +324,26 @@ test("a long press enlarges the card without playing it", async () => {
   await user.pointer({ keys: "[TouchA]", target: card });
   expect(sent).toHaveBeenCalledTimes(1);
 });
+
+test.each(["pointerUp", "pointerCancel"] satisfies (
+  | "pointerUp"
+  | "pointerCancel"
+)[])(
+  "a long press ended by %s without a click leaves the keyboard working",
+  (end) => {
+    vi.useFakeTimers();
+    const { act: sent } = showBoard(game({ hand: ["scout"] }));
+    const card = inHand(/^Scout/);
+    touch(card, "pointerDown");
+    wait(400);
+    expect(zoom()).toBeTruthy();
+    touch(card, end);
+    if (end === "pointerUp") wait(100);
+    // What Enter does on a button.
+    fireEvent.click(card, { detail: 0 });
+    expect(sent).toHaveBeenCalledTimes(1);
+  },
+);
 
 test("the enlarged card goes away with the card itself", async () => {
   const user = pointer();
@@ -433,6 +530,65 @@ test("clicking a discard pile lists its cards, last one first", async () => {
   expect(theirs.getByLabelText(/^Patrol Mech/)).toBeTruthy();
 });
 
+/** Bob ends his turn while Ann looks elsewhere: she has a card to discard. */
+function discardDuringBobsTurn() {
+  const state = game({
+    first: "1",
+    hand: ["scout"],
+    enemyHand: ["viper", "ram"],
+    tradeRow: ["freighter"],
+  });
+  player(state, "0").discard = ["cutter#1"];
+  player(state, "0").pendingDiscards = 1;
+  const shown = showBoard(state, { busy: true });
+  const next = act(state, { type: "endTurn" });
+  return {
+    ...shown,
+    endTurn: () => shown.update(viewOf(matchOf(next)), false),
+  };
+}
+
+test.each([
+  ["Menu", "Menu"],
+  ["Your discard pile, show all", "Your discard pile"],
+])(
+  "a forced discard waits behind an open window: %s",
+  async (opener, title) => {
+    const { endTurn, user } = discardDuringBobsTurn();
+    await user.click(button(opener));
+    const dialog = screen.getByRole("dialog", { name: title });
+    endTurn();
+    const panel = screen.getByRole("region", { name: "Discard a card" });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    await user.tab();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(panel);
+  },
+);
+
+test("the panel takes the keyboard once, not after each enlarged card", async () => {
+  const user = pointer();
+  const { endTurn } = discardDuringBobsTurn();
+  const freighter = () => area("Trade row").getByLabelText(/^Freighter/);
+  await user.hover(freighter());
+  wait(300);
+  endTurn();
+  const panel = screen.getByRole("region", { name: "Discard a card" });
+  expect(document.activeElement).not.toBe(panel);
+  await user.unhover(freighter());
+  expect(zoom()).toBeNull();
+  expect(document.activeElement).toBe(panel);
+
+  inHand(/^Ram/).focus();
+  await user.hover(freighter());
+  wait(300);
+  expect(zoom()).toBeTruthy();
+  await user.unhover(freighter());
+  expect(document.activeElement).toBe(inHand(/^Ram/));
+});
+
 test("a counter shows the discards a player still has to make", () => {
   const state = game();
   player(state, "1").pendingDiscards = 2;
@@ -461,6 +617,16 @@ test("new gains show for less than a second, over a board that still works", () 
   expect(css).toContain("pointer-events: none");
   wait(900);
   expect(labels()).toEqual([]);
+});
+
+test("leaving the board stops the timers of the labels", () => {
+  const before = matchOf(game({ hand: ["cutter"] }));
+  const { unmount, update } = showView(viewOf(before));
+  vi.useFakeTimers();
+  update(viewOf(play(before, { type: "playCard", card: "cutter#1" })));
+  expect(vi.getTimerCount()).toBeGreaterThan(0);
+  unmount();
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 test("the log of the past shows no label, nor does an undo", () => {

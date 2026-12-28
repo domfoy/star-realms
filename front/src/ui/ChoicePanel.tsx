@@ -27,9 +27,11 @@ export function ChoicePanel(props: {
   game: GameView;
   names: Record<PlayerId, string>;
   picking: Picking;
+  /** Something is open in front of the board: the keyboard is not ours yet. */
+  covered: boolean;
   act: (action: Action) => void;
 }) {
-  const { choice, game, names, picking, act } = props;
+  const { choice, game, names, picking, covered, act } = props;
   const [moved, setMoved] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const questionId = useId();
@@ -42,7 +44,14 @@ export function ChoicePanel(props: {
   const discarded = eligible.filter((card) => discard.includes(card));
   const shown = shownCard(choice);
 
-  useEffect(() => panel.current?.focus(), []);
+  // Once per choice, as soon as nothing is in front. A closing window has given
+  // the keyboard back by then: React cleans up before it runs new effects.
+  const tookFocus = useRef(false);
+  useEffect(() => {
+    if (covered || tookFocus.current) return;
+    tookFocus.current = true;
+    panel.current?.focus();
+  }, [covered]);
 
   return (
     <section

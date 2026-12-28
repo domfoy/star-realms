@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   cardDef,
   type Action,
@@ -15,15 +14,14 @@ export function CardInPlay(props: {
   card: InPlayCard;
   game: GameView;
   picking: Picking;
+  menuOpen: boolean;
+  onMenu: (open: boolean) => void;
   act: (action: Action) => void;
 }) {
-  const { card, game, picking, act } = props;
-  // The legal actions the menu was opened for: it closes once they change.
-  const [openFor, setOpenFor] = useState<string | null>(null);
+  const { card, game, picking, menuOpen, onMenu, act } = props;
   const { click, menu, glow } = offerFor(game, card.id);
-  const isOpen = openFor !== null && openFor === JSON.stringify(game.legal);
-  const open = () => setOpenFor(JSON.stringify(game.legal));
-  const close = () => setOpenFor(null);
+  const open = () => onMenu(true);
+  const close = () => onMenu(false);
   const send = click && (() => act(click));
   return (
     <div className="slot">
@@ -37,7 +35,7 @@ export function CardInPlay(props: {
       {card.copyOf !== null && (
         <span className="slot__copy">Copies {cardDef(card.copyOf).name}</span>
       )}
-      {menu.length > 0 && isOpen && (
+      {menu.length > 0 && menuOpen && (
         <AbilityMenu
           card={card}
           abilities={menu}

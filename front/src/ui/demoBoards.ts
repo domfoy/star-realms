@@ -1,3 +1,6 @@
+// Demo data, for demo.tsx and the tests only: it never ships. That is why this
+// file, alone in src/ui, may work on a GameState instead of a player's view.
+
 import {
   defOf,
   needsDecision,

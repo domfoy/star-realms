@@ -92,6 +92,18 @@ test("several cards are sent in the order of the choice, so that they are legal"
   expect(view.game.legal).toContainEqual(action);
 });
 
+test("Brain World can take one card from the hand and one from the discard pile", async () => {
+  const state = scrappingTwo({ hand: ["scout", "viper"], discard: ["cutter"] });
+  const { act: sent, user, view } = showBoard(state);
+  const inside = panel("Scrap up to 2 cards from your hand or discard pile");
+  await user.click(cardButton(inside, /^Cutter/));
+  await user.click(cardButton(area("Your hand"), /^Viper/));
+  await user.click(button("Viper, Cutter"));
+  const action = { type: "pickCards", cards: ["viper#1", "cutter#1"] };
+  expect(sent.mock.calls).toEqual([[action]]);
+  expect(view.game.legal).toContainEqual(action);
+});
+
 test("never more cards than the choice allows", async () => {
   const { user } = showBoard(scrappingTwo());
   for (const name of [/^Scout/, /^Viper/, /^Ram/])

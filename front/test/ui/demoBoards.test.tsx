@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { defOf } from "../../src/engine";
@@ -67,4 +68,13 @@ test("the crowded board has 10 cards in hand, 12 played and 6 bases a side", () 
     { hand: 10, bases: 6, ships: 12 },
     { hand: 10, bases: 6, ships: 0 },
   ]);
+});
+
+test("only the demo page uses the demo boards, so they never ship", () => {
+  const importers = readdirSync("src", { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.[jt]sx?$/.test(file))
+    .filter((file) =>
+      /["'][^"']*\/demoBoards["'.]/.test(readFileSync(`src/${file}`, "utf8")),
+    );
+  expect(importers).toEqual(["ui/demo.tsx"]);
 });
