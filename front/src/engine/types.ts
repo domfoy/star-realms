@@ -45,3 +45,131 @@ export interface CardDef {
   scrap: Effect[];
   passive: "none" | "allyForAll" | "combatPerShip";
 }
+
+/** "none": the card has no such ability. */
+export type AbilityStatus = "none" | "waiting" | "available" | "used";
+
+export interface InPlayCard {
+  id: CardId;
+  copyOf: string | null; // def id copied by Stealth Needle
+  abilities: Record<AbilityKind, AbilityStatus>;
+  offered: boolean; // base choice already offered this turn
+}
+
+export interface PlayerState {
+  id: PlayerId;
+  hand: CardId[];
+  deck: CardId[]; // index 0 is the top
+  discard: CardId[];
+  inPlay: InPlayCard[];
+  trade: number;
+  combat: number;
+  pendingDiscards: number;
+}
+
+export interface SideState {
+  players: PlayerId[];
+  authority: number;
+}
+
+export interface QueuedEffect {
+  player: PlayerId;
+  source: CardId;
+  ability: AbilityKind;
+  effect: Effect;
+  first: boolean; // first effect of its ability
+}
+
+export interface TurnState {
+  number: number;
+  active: PlayerId;
+  phase: "discard" | "main";
+  played: { card: CardId; factions: Faction[] }[];
+  nextShipToTop: number;
+  playAll: CardId[] | null; // hand cards still to play
+}
+
+/** Plain JSON: it can be saved, compared and cloned. */
+export interface GameState {
+  mode: "standard";
+  rng: number;
+  players: PlayerState[];
+  sides: SideState[];
+  tradeRow: (CardId | null)[];
+  tradeDeck: CardId[];
+  explorers: CardId[];
+  scrapHeap: CardId[];
+  turn: TurnState;
+  queue: QueuedEffect[];
+  choice: Choice | null;
+  result: { winners: PlayerId[] } | null;
+}
+
+export type Choice = {
+  player: PlayerId;
+  source: CardId | null;
+  postponable: boolean;
+} & (
+  | {
+      kind: "pickCards";
+      purpose:
+        | "scrap"
+        | "discard"
+        | "forcedDiscard"
+        | "destroyBase"
+        | "acquireFree"
+        | "copyShip";
+      eligible: CardId[];
+      min: number;
+      max: number;
+    }
+  | { kind: "option"; options: Effect[][] }
+  | { kind: "confirmAbility"; ability: AbilityKind }
+  | { kind: "pickPlayer"; eligible: PlayerId[] }
+  | { kind: "destination"; card: CardId }
+);
+
+export type Action =
+  | { type: "playCard" | "acquire" | "attackBase"; card: CardId }
+  | { type: "playAll" | "confirm" | "postpone" | "endTurn" }
+  | { type: "useAbility"; card: CardId; ability: AbilityKind }
+  | { type: "attackPlayer"; target: PlayerId; amount: number }
+  | { type: "pickCards"; cards: CardId[] }
+  | { type: "pickOption"; index: number }
+  | { type: "pickPlayer"; player: PlayerId }
+  | { type: "pickDestination"; to: "deck" | "discard" };
+
+export type GameEvent =
+  | { type: "turnStarted" | "shuffled"; player: PlayerId }
+  | { type: "drew"; player: PlayerId; count: number } // never says which cards
+  | {
+      type: "played" | "acquired" | "scrapped" | "discarded" | "baseDestroyed";
+      player: PlayerId;
+      card: CardId;
+    }
+  | {
+      type: "gained";
+      player: PlayerId;
+      source: CardId;
+      resource: "trade" | "combat" | "authority";
+      amount: number;
+    }
+  | { type: "attacked"; player: PlayerId; target: PlayerId; amount: number }
+  | { type: "mustDiscard"; player: PlayerId }
+  | { type: "won"; players: PlayerId[] };
+
+export type ActionResult =
+  | { ok: true; state: GameState; events: GameEvent[] }
+  | { ok: false; reason: string };
+
+/** Everything that depends on the game mode. */
+export interface ModeRules {
+  setup(
+    playerIds: PlayerId[],
+    first: PlayerId,
+  ): { sides: SideState[]; handSizes: Record<PlayerId, number> };
+  /** Hostile, undefeated players; outposts are ignored. */
+  attackTargets(state: GameState, attacker: PlayerId): PlayerId[];
+  nextPlayer(state: GameState): PlayerId;
+  winners(state: GameState): PlayerId[] | null;
+}
