@@ -1,6 +1,10 @@
 import { expect, test } from "vitest";
 import { redo, undo, viewMatch, type MatchState } from "../../src/match/match";
-import { createSaveStore, SAVE_VERSION } from "../../src/match/saves";
+import {
+  createSaveStore,
+  SAVE_VERSION,
+  type SavedMatch,
+} from "../../src/match/saves";
 import { accepted, play, randomMatch, setupOf } from "./helpers";
 
 const KEY = "star-realms:match:m1";
@@ -50,20 +54,25 @@ function midTurn(): MatchState {
 function tampered(match: MatchState, patch: object): MemoryStorage {
   const storage = new MemoryStorage();
   createSaveStore(storage, NOON).save(match);
-  const saved = JSON.parse(storage.getItem(KEY) ?? "");
+  const saved: SavedMatch = JSON.parse(storage.getItem(KEY) ?? "");
   storage.setItem(KEY, JSON.stringify({ ...saved, ...patch }));
   return storage;
 }
 
 test("a game resumed at any point continues identically", () => {
   let choices = 0;
+  let playAlls = 0;
   for (let seed = 1; seed <= 5; seed += 1) {
     const matches = randomMatch(seed);
     const firstChoice = matches.findIndex((m) => m.state.choice);
+    const firstPlayAll = matches.findIndex((m) => m.state.turn.playAll);
     matches.forEach((match, index) => {
       if (match.state.result) return;
-      if (index % 25 !== 0 && index !== firstChoice) return;
+      const resumePoint =
+        index % 25 === 0 || index === firstChoice || index === firstPlayAll;
+      if (!resumePoint) return;
       if (match.state.choice) choices += 1;
+      if (match.state.turn.playAll) playAlls += 1;
       const store = createSaveStore(new MemoryStorage(), NOON);
       expect(store.save(match)).toBe(true);
       const loaded = store.load("m1");
@@ -76,6 +85,7 @@ test("a game resumed at any point continues identically", () => {
     });
   }
   expect(choices).toBeGreaterThan(0);
+  expect(playAlls).toBeGreaterThan(0);
 });
 
 test("undo and redo of the current turn survive a reload", () => {
