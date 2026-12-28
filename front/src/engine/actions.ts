@@ -1,9 +1,11 @@
-import { playCard } from "./abilities";
+import { abilityEffects, playCard, triggerAllies } from "./abilities";
 import { defOf } from "./cards";
-import { runQueue, sideOf } from "./effects";
+import { queueAbility, runQueue, sideOf } from "./effects";
 import { attackablePlayers, rulesOf, targetableBases } from "./modes/standard";
 import { endTurn } from "./turn";
 import type {
+  AbilityKind,
+  AbilityStatus,
   Action,
   ActionResult,
   CardId,
@@ -11,7 +13,13 @@ import type {
   GameState,
   PlayerId,
 } from "./types";
-import { acquireCard, destroyBase, isForSale, playerOf } from "./zones";
+import {
+  acquireCard,
+  destroyBase,
+  isForSale,
+  playerOf,
+  scrapCard,
+} from "./zones";
 
 /** Returns a new state, or the reason of a refusal. Never changes its input. */
 export function applyAction(
@@ -26,9 +34,24 @@ export function applyAction(
   const events: GameEvent[] = [];
   const refusal = perform(next, player, action, events);
   if (refusal !== null) return { ok: false, reason: refusal };
-  runQueue(next, events);
+  settle(next, events);
   return { ok: true, state: next, events };
 }
+
+/** Runs the queue, and the ally abilities it makes trigger, until nothing is left to do. */
+function settle(state: GameState, events: GameEvent[]): void {
+  do {
+    runQueue(state, events);
+    if (state.choice || state.result) return;
+    triggerAllies(state);
+  } while (state.queue.length > 0);
+}
+
+const UNAVAILABLE: Record<Exclude<AbilityStatus, "available">, string> = {
+  none: "This card has no such ability",
+  waiting: "This ability is waiting for an ally",
+  used: "This ability has already been used",
+};
 
 /** Changes `state`, or returns the reason of a refusal. */
 function perform(
@@ -43,6 +66,8 @@ function perform(
         return "This card is not in your hand";
       playCard(state, player, action.card, events);
       return null;
+    case "useAbility":
+      return useAbility(state, player, action.card, action.ability, events);
     case "acquire":
       return buy(state, player, action.card, events);
     case "attackPlayer":
@@ -55,6 +80,30 @@ function perform(
     default:
       return "This action is not possible yet";
   }
+}
+
+function useAbility(
+  state: GameState,
+  playerId: PlayerId,
+  card: CardId,
+  ability: AbilityKind,
+  events: GameEvent[],
+): string | null {
+  const player = playerOf(state, playerId);
+  const inPlay = player.inPlay.find((c) => c.id === card);
+  if (!inPlay) return "This card is not in play";
+  const status = inPlay.abilities[ability];
+  if (status !== "available") return UNAVAILABLE[status];
+  const effects = abilityEffects(inPlay, ability);
+  if (ability === "scrap") {
+    // The card leaves play before its effects resolve.
+    player.inPlay = player.inPlay.filter((c) => c !== inPlay);
+    scrapCard(state, playerId, card, events);
+  } else {
+    inPlay.abilities[ability] = "used";
+  }
+  queueAbility(state, playerId, card, ability, effects);
+  return null;
 }
 
 function buy(

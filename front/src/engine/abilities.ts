@@ -1,10 +1,12 @@
-import { defOf } from "./cards";
+import { cardDef, defOf } from "./cards";
 import { queueAbility } from "./effects";
 import type {
+  AbilityKind,
   AbilityStatus,
   CardDef,
   CardId,
   Effect,
+  Faction,
   GameEvent,
   GameState,
   InPlayCard,
@@ -56,6 +58,68 @@ export function putInPlay(player: PlayerState, card: CardId): InPlayCard {
   return inPlay;
 }
 
+/** The card's own faction, plus the one it copies. */
+export function factionsOf(card: InPlayCard): Faction[] {
+  const own = defOf(card.id).faction;
+  if (card.copyOf === null) return [own];
+  const copied = cardDef(card.copyOf).faction;
+  return copied === own ? [own] : [own, copied];
+}
+
+/**
+ * The effects of one of the card's abilities, or those of the card it copies.
+ * They belong to the card definition: copy them, never change them.
+ */
+export function abilityEffects(
+  card: InPlayCard,
+  ability: AbilityKind,
+): Effect[] {
+  const def = card.copyOf === null ? defOf(card.id) : cardDef(card.copyOf);
+  return def[ability];
+}
+
+/** Whether another card in play makes this card's ally ability trigger. */
+function hasAlly(player: PlayerState, card: InPlayCard): boolean {
+  const factions: Faction[] = factionsOf(card).filter((f) => f !== "Unaligned");
+  return player.inPlay.some(
+    (other) =>
+      other !== card &&
+      (defOf(other.id).passive === "allyForAll" ||
+        factionsOf(other).some((f) => factions.includes(f))),
+  );
+}
+
+/** Uses and queues every waiting ally ability of the active player that has an ally. */
+export function triggerAllies(state: GameState): void {
+  const player = playerOf(state, state.turn.active);
+  for (const card of player.inPlay) {
+    if (card.abilities.ally !== "waiting" || !hasAlly(player, card)) continue;
+    card.abilities.ally = "used";
+    queueAbility(
+      state,
+      player.id,
+      card.id,
+      "ally",
+      abilityEffects(card, "ally"),
+    );
+  }
+}
+
+/** Each of the player's Fleet HQs in play rewards the ship just played. */
+function rewardShip(player: PlayerState, events: GameEvent[]): void {
+  for (const { id } of player.inPlay) {
+    if (defOf(id).passive !== "combatPerShip") continue;
+    player.combat += 1;
+    events.push({
+      type: "gained",
+      player: player.id,
+      source: id,
+      resource: "combat",
+      amount: 1,
+    });
+  }
+}
+
 /** Queues a base's primary ability, unless it has to wait for its owner. */
 function runBasePrimary(
   state: GameState,
@@ -94,6 +158,7 @@ export function playCard(
   state.turn.played.push({ card, factions: [def.faction] });
   events.push({ type: "played", player: playerId, card });
   if (def.type === "ship") {
+    rewardShip(player, events);
     inPlay.abilities.primary = "used";
     queueAbility(state, playerId, card, "primary", def.primary);
   } else {

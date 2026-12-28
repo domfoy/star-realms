@@ -1,3 +1,4 @@
+import { defOf } from "./cards";
 import { shuffle } from "./rng";
 import type {
   CardId,
@@ -87,4 +88,20 @@ export function destroyBase(
   owner.inPlay = owner.inPlay.filter((c) => c.id !== card);
   owner.discard.push(card);
   events.push({ type: "baseDestroyed", player: owner.id, card });
+}
+
+/**
+ * Scraps a card the caller has taken out of its place. An Explorer returns to
+ * the Explorer pile instead of the scrap heap.
+ */
+export function scrapCard(
+  state: GameState,
+  playerId: PlayerId,
+  card: CardId,
+  events: GameEvent[],
+): void {
+  const pile =
+    defOf(card).id === "explorer" ? state.explorers : state.scrapHeap;
+  pile.push(card);
+  events.push({ type: "scrapped", player: playerId, card });
 }

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { needsDecision } from "../../src/engine/abilities";
+import { applyAction } from "../../src/engine/actions";
 import { CARD_DEFS } from "../../src/engine/cards";
 import type { Action } from "../../src/engine/types";
 import { act, find, game, player } from "./helpers";
@@ -8,8 +9,19 @@ const endTurns: Action[] = [{ type: "endTurn" }, { type: "endTurn" }];
 
 test("a base without a choice gives its primary ability when played, then again at the start of each turn", () => {
   const s0 = game({ hand: ["warWorld"] });
-  const played = act(s0, { type: "playCard", card: find(s0, "warWorld") });
+  const card = find(s0, "warWorld");
+  const played = act(s0, { type: "playCard", card });
   expect(player(played, "0").combat).toBe(3);
+  expect(player(played, "0").inPlay[0]?.abilities.primary).toBe("used");
+  const again = applyAction(played, "0", {
+    type: "useAbility",
+    card,
+    ability: "primary",
+  });
+  expect(again).toEqual({
+    ok: false,
+    reason: "This ability has already been used",
+  });
   const back = act(played, ...endTurns);
   expect(player(back, "0").combat).toBe(3);
   expect(player(back, "0").inPlay).toHaveLength(1);
