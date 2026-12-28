@@ -41,14 +41,18 @@ the rules, the cards or the random generator could alter a saved game.
 
 ## Checks in a real browser
 
-The unit tests run without a layout and load the development build of
-boardgame.io, so check these by hand after a change of the screens or of the
-match layer.
+The unit tests run without a layout, and all but `production.test.ts` load the
+development build of boardgame.io, so check these by hand after a change of the
+screens or of the match layer.
 
 **Layout.** With `npm run dev`, open `/demo.html?board=crowded` at 1280x720 and
 at 850x390. The page does not scroll; every card, pool, pile and button is
 fully inside the window; each hand card can be clicked on its visible part.
-`/demo.html` lists the other boards. This page is not part of the build.
+An unknown name, as in `/demo.html?board=list`, lists the other boards. This
+page is not part of the build.
+
+Check it on a real phone too, held sideways, with the address bar visible: no
+card of the hand covers a played card.
 
 **Game.** With `npm run build`, then `npm run preview`, and the browser console
 open, which must stay free of errors:

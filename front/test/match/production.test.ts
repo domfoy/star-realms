@@ -5,8 +5,9 @@ import { createMatchGame } from "../../src/match/game";
 import { createMatch, type MatchState } from "../../src/match/match";
 import { play, setupOf } from "./helpers";
 
-// Browsers get the minified immer of boardgame.io, whose drafts the project's
-// own immer cannot read. In Node, only production loads it, so this must be
+// The only immer is the one inside boardgame.io. Browsers get its minified
+// build, whose drafts nothing else can read: this checks that the copy through
+// JSON does without. In Node, only production loads that build, so this must be
 // set before the imports: hence a file of its own.
 vi.hoisted(() => {
   process.env.NODE_ENV = "production";
