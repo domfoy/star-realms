@@ -34,7 +34,7 @@ export function App(props: {
           onStart={(seats) =>
             setMatch(
               createMatch({
-                id: crypto.randomUUID(),
+                id: newMatchId(),
                 seed: newSeed(),
                 seats,
                 undo: "turn",
@@ -45,6 +45,14 @@ export function App(props: {
         />
       )}
     </div>
+  );
+}
+
+/** `crypto.randomUUID` is missing on plain http, as on a home network. */
+function newMatchId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
   );
 }
 
@@ -79,13 +87,14 @@ function MatchScreen(props: {
   // With two people, who has said to be in front of the screen.
   const [present, setPresent] = useState<PlayerId | null>(null);
 
-  if (shared && present !== you && !result)
-    return (
-      <PassScreen name={names[you] ?? ""} onReady={() => setPresent(you)} />
-    );
+  const passing = shared && present !== you && !result;
   return (
     <>
-      <Board {...{ view, handlers, busy, onNewGame }} />
+      {passing ? (
+        <PassScreen name={names[you] ?? ""} onReady={() => setPresent(you)} />
+      ) : (
+        <Board {...{ view, handlers, busy, onNewGame }} />
+      )}
       {result && (
         <EndScreen
           winners={result.winners.map((winner) => names[winner] ?? "")}

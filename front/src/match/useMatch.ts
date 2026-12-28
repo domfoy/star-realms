@@ -3,10 +3,16 @@ import { Local } from "boardgame.io/multiplayer";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chooseAction } from "../ai/chooseAction";
 import type { Action, PlayerId } from "../engine";
-import type { BoardHandlers } from "../ui/Board";
 import { createMatchGame, isMatchView } from "./game";
 import { viewMatch, type MatchState, type MatchView } from "./match";
 import type { SaveStore } from "./saves";
+
+/** What a player can do with the match on screen. */
+export interface BoardHandlers {
+  act(action: Action): void;
+  undo(): void;
+  redo(): void;
+}
 
 /** Time to see each action of the computer. */
 const COMPUTER_DELAY = 300;
@@ -129,9 +135,13 @@ function openTable(
       debug: false,
     });
     client.start();
+    // boardgame.io also notifies when subscribing and after a refusal, with a
+    // new but equal state: only the first one after each change is news.
+    let reported = changes;
     client.subscribe((state) => {
-      // Subscribing reports the state at once: nothing has changed yet.
-      if (changes > 0 && state && isMatchView(state.G)) on.onView(state.G);
+      if (reported === changes || !state || !isMatchView(state.G)) return;
+      reported = changes;
+      on.onView(state.G);
     });
     return client;
   };

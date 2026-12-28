@@ -342,6 +342,37 @@ test("a storage that refuses writes is reported, and play goes on", () => {
   expect(screen.getByText("This game is not being saved")).toBeTruthy();
 });
 
+test("the pass screen says too that the game is not being saved", () => {
+  const storage = new MemoryStorage();
+  storage.setItem = () => {
+    throw new Error("Full");
+  };
+  openApp({ storage });
+  fireEvent.click(button("Two players"));
+  expect(screen.getByRole("heading", { name: /^Pass to/ })).toBeTruthy();
+  expect(screen.getByText("This game is not being saved")).toBeTruthy();
+  expectNoCard();
+});
+
+test("games start, each with its own ID, without crypto.randomUUID", () => {
+  // As on plain http, when a phone opens the game from the home network.
+  const { crypto } = globalThis;
+  vi.stubGlobal("crypto", {
+    getRandomValues: (array: Uint8Array) => crypto.getRandomValues(array),
+  });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  const { storage } = openApp({ seed: seedStartedBy("0") });
+  for (const start of ["Against the computer", "Two players"]) {
+    fireEvent.click(button(start));
+    if (start === "Two players") fireEvent.click(button("Show my hand"));
+    fireEvent.click(button("Menu"));
+    fireEvent.click(button("New game"));
+  }
+  expect(storage.length).toBe(2);
+});
+
 test("New game in the menu keeps the current game in the list", () => {
   openApp({ seed: seedStartedBy("0") });
   fireEvent.click(button("Against the computer"));
@@ -427,6 +458,26 @@ test("the view is the same object until the match changes", () => {
   flush(() => handlers.act({ type: "playAll" }));
   const played = play(start, { type: "playAll" });
   expect(result.current.view).toEqual(viewMatch(played, view.game.you));
+});
+
+test("a refusal leaves the view alone, after an accepted action too", () => {
+  loggedErrors();
+  const saves = storeOf(new MemoryStorage());
+  const start = createMatch(setupOf());
+  const { result } = renderHook(() => useMatch(start, saves));
+  flush(() => result.current.handlers.act({ type: "playAll" }));
+  const { view } = result.current;
+  expect(view.canUndo).toBe(true);
+  for (let time = 0; time < 2; time++) {
+    flush(() => result.current.handlers.act({ type: "confirm" }));
+    expect(result.current.refusal).not.toBeNull();
+    expect(result.current.view).toBe(view);
+  }
+  flush(() => result.current.handlers.undo());
+  expect(result.current.view).toEqual({
+    ...viewMatch(start, view.game.you),
+    canRedo: true,
+  });
 });
 
 test("leaving stops the computer", () => {

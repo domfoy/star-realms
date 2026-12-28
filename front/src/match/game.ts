@@ -21,7 +21,11 @@ export function isMatchView(g: G): g is MatchView {
 /**
  * A plain copy of what a move receives, which is a draft of the immer inside
  * boardgame.io. `current` from the project's immer cannot read it in a browser:
- * that build names its private fields differently. A match is plain JSON.
+ * that build names its private fields differently.
+ *
+ * The result of `JSON.parse` is not checked, and need not be: it is the copy of
+ * a value of the same type, made in the same line, and a match or a view is
+ * plain JSON, which the copy gives back unchanged.
  */
 function withoutDrafts(g: G): G {
   return JSON.parse(JSON.stringify(g));

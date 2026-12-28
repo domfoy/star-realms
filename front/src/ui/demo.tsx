@@ -1,8 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createSaveStore } from "../match/saves";
+import type { BoardHandlers } from "../match/useMatch";
 import { App } from "./App";
-import { Board, type BoardHandlers } from "./Board";
+import { Board } from "./Board";
 import { demoBoards } from "./demoBoards";
 
 // Development only: /demo.html?board=<name> shows a board and logs its clicks,

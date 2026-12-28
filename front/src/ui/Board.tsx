@@ -9,6 +9,7 @@ import {
   type PlayerView,
 } from "../engine";
 import type { MatchView } from "../match/match";
+import type { BoardHandlers } from "../match/useMatch";
 import { CardFace } from "./CardFace";
 import { CardInPlay } from "./CardInPlay";
 import { useCardZoom } from "./CardZoom";
@@ -25,12 +26,6 @@ import { usePicking } from "./usePicking";
 import { useSendOnce } from "./useSendOnce";
 import "./Screen.css";
 import "./Board.css";
-
-export interface BoardHandlers {
-  act(action: Action): void;
-  undo(): void;
-  redo(): void;
-}
 
 const MAIN_BUTTONS: Record<
   MainButton,
