@@ -1,0 +1,300 @@
+import { describe, expect, test } from "vitest";
+import { chooseAction } from "../../src/ai/chooseAction";
+import { viewFor } from "../../src/engine";
+import type { Action, GameState } from "../../src/engine";
+import { act, find, game, player } from "../engine/helpers";
+
+function choose(state: GameState): Action {
+  const view = viewFor(state, state.choice?.player ?? state.turn.active);
+  const action = chooseAction(view);
+  expect(view.legal).toContainEqual(action);
+  return action;
+}
+
+/** Plays the whole hand through "Play all", until a choice or the end of it. */
+function playAll(state: GameState): GameState {
+  return act(state, { type: "playAll" });
+}
+
+function setAuthority(state: GameState, seat: number, value: number): void {
+  const side = state.sides[seat];
+  if (!side) throw new Error(`No side ${seat}`);
+  side.authority = value;
+}
+
+const picked = (state: GameState, ...defIds: string[]): Action => ({
+  type: "pickCards",
+  cards: defIds.map((id) => find(state, id)),
+});
+
+test("it throws when there is nothing it may do", () => {
+  expect(() => chooseAction(viewFor(game(), "1"))).toThrow(/no legal action/);
+});
+
+test("the same view gives the same action", () => {
+  const view = viewFor(game({ trade: 5 }), "0");
+  expect(chooseAction(view)).toEqual(chooseAction(structuredClone(view)));
+});
+
+describe("pending choices", () => {
+  test("it scraps a Viper before a Scout", () => {
+    const state = playAll(
+      game({ hand: ["tradeBot"], discard: ["scout", "viper", "cutter"] }),
+    );
+    expect(choose(state)).toEqual(picked(state, "viper"));
+  });
+
+  test("it scraps a Scout when there is no Viper", () => {
+    const state = playAll(
+      game({ hand: ["tradeBot"], discard: ["cutter", "scout"] }),
+    );
+    expect(choose(state)).toEqual(picked(state, "scout"));
+  });
+
+  test("it scraps nothing rather than a card that is worth keeping", () => {
+    const state = playAll(
+      game({ hand: ["tradeBot"], discard: ["explorer", "cutter"] }),
+    );
+    expect(choose(state)).toEqual({ type: "pickCards", cards: [] });
+  });
+
+  test("forced to scrap, it gives up its cheapest card", () => {
+    const state = playAll(
+      game({ bases: ["junkyard"], discard: ["ram", "tradeBot", "cutter"] }),
+    );
+    expect(choose(state)).toEqual(picked(state, "tradeBot"));
+  });
+
+  test("with two scraps, it takes two Vipers or Scouts", () => {
+    const state = playAll(
+      game({ bases: ["brainWorld"], discard: ["scout", "cutter", "viper"] }),
+    );
+    const action = choose(state);
+    if (action.type !== "pickCards") throw new Error("not a pick");
+    expect(action.cards.toSorted()).toEqual(
+      [find(state, "scout"), find(state, "viper")].toSorted(),
+    );
+  });
+
+  test("it leaves the trade row alone", () => {
+    const state = playAll(
+      game({ hand: ["battlePod"], tradeRow: ["cutter", "ram"] }),
+    );
+    expect(choose(state)).toEqual({ type: "pickCards", cards: [] });
+  });
+
+  test("forced to discard, it gives up its cheapest cards, Vipers first", () => {
+    const state = game({ enemyHand: ["cutter", "scout", "viper", "ram"] });
+    player(state, "1").pendingDiscards = 2;
+    const next = act(state, { type: "endTurn" });
+    const action = choose(next);
+    if (action.type !== "pickCards") throw new Error("not a pick");
+    expect(action.cards.toSorted()).toEqual(
+      [find(next, "scout"), find(next, "viper")].toSorted(),
+    );
+  });
+
+  test("it destroys the most expensive base", () => {
+    const state = playAll(
+      game({
+        hand: ["missileMech"],
+        enemyBases: ["blobWheel", "theHive", "barterWorld"],
+      }),
+    );
+    expect(choose(state)).toEqual(picked(state, "theHive"));
+  });
+
+  test.each([
+    ["trade while it has things to buy", 50, 50, 0],
+    ["combat when that wins this turn", 5, 50, 1],
+  ])("it picks %s", (_, enemyAuthority, ownAuthority, index) => {
+    const state = game({ hand: ["patrolMech"] });
+    setAuthority(state, 0, ownAuthority);
+    setAuthority(state, 1, enemyAuthority);
+    expect(choose(playAll(state))).toEqual({ type: "pickOption", index });
+  });
+
+  test.each([
+    [14, 0],
+    [15, 1],
+  ])("at %i authority it picks option %i of Barter World", (value, index) => {
+    const state = game({ bases: ["barterWorld"] });
+    setAuthority(state, 0, value);
+    expect(choose(playAll(state))).toEqual({ type: "pickOption", index });
+  });
+
+  test("it picks combat once everything on offer is affordable", () => {
+    const state = game({
+      hand: ["patrolMech"],
+      tradeRow: ["cutter"],
+      trade: 9,
+    });
+    expect(choose(playAll(state))).toEqual({ type: "pickOption", index: 1 });
+  });
+
+  test("it takes the most expensive ship for free", () => {
+    const state = playAll(
+      game({
+        hand: ["blobCarrier", "blobFighter"],
+        tradeRow: ["cutter", "battleBlob", "blobWorld", "ram"],
+      }),
+    );
+    expect(choose(state)).toEqual(picked(state, "battleBlob"));
+  });
+
+  test("it copies the most expensive ship", () => {
+    const state = playAll(
+      game({ hand: ["cutter", "dreadnaught", "stealthNeedle"] }),
+    );
+    expect(choose(state)).toEqual(picked(state, "dreadnaught"));
+  });
+
+  test("it puts a bought ship on top of its deck", () => {
+    const allied = playAll(
+      game({ hand: ["freighter", "cutter"], tradeRow: ["ram"] }),
+    );
+    const bought = act(allied, { type: "acquire", card: find(allied, "ram") });
+    expect(choose(bought)).toEqual({ type: "pickDestination", to: "deck" });
+  });
+
+  test("it confirms the ability that Play all offers", () => {
+    const state = playAll(game({ bases: ["machineBase"], hand: ["scout"] }));
+    expect(choose(state)).toEqual({ type: "confirm" });
+  });
+});
+
+test("it plays all while that is the main button", () => {
+  const state = game({ hand: ["scout", "viper"], trade: 8, combat: 3 });
+  expect(choose(state)).toEqual({ type: "playAll" });
+});
+
+describe("winning", () => {
+  test("it attacks a player it can finish, before buying", () => {
+    const state = game({ combat: 6, trade: 8, enemyBases: ["blobWheel"] });
+    setAuthority(state, 1, 6);
+    expect(choose(state)).toEqual({
+      type: "attackPlayer",
+      target: "1",
+      amount: 6,
+    });
+  });
+
+  test("it scraps for the combat that finishes a player", () => {
+    const state = playAll(game({ hand: ["explorer"] }));
+    setAuthority(state, 1, 2);
+    expect(choose(state)).toEqual({
+      type: "useAbility",
+      card: find(state, "explorer"),
+      ability: "scrap",
+    });
+  });
+
+  test("it destroys the outpost in the way of the winning attack", () => {
+    const state = game({
+      combat: 10,
+      trade: 8,
+      enemyBases: ["battleStation"],
+    });
+    setAuthority(state, 1, 5);
+    expect(choose(state)).toEqual({
+      type: "attackBase",
+      card: find(state, "battleStation"),
+    });
+  });
+
+  test("it keeps its scrap abilities when they cannot finish", () => {
+    const state = playAll(game({ hand: ["explorer"], tradeRow: [] }));
+    state.turn.number = 11;
+    expect(choose(state)).toEqual({ type: "endTurn" });
+  });
+});
+
+describe("buying", () => {
+  test("it buys the most expensive card it can afford", () => {
+    const state = game({
+      trade: 6,
+      combat: 4,
+      tradeRow: ["cutter", "battleBlob", "blobWorld", "ram"],
+    });
+    expect(choose(state)).toEqual({
+      type: "acquire",
+      card: find(state, "battleBlob"),
+    });
+  });
+
+  test("between equal costs, it takes the faction it owns most of", () => {
+    const state = game({
+      trade: 2,
+      discard: ["blobFighter", "cutter", "tradePod"],
+      tradeRow: ["cutter", "battlePod"],
+    });
+    expect(choose(state)).toEqual({
+      type: "acquire",
+      card: find(state, "battlePod"),
+    });
+  });
+
+  test.each([
+    [10, "acquire"],
+    [11, "endTurn"],
+  ])("on turn %i, with only an Explorer to buy: %s", (turn, type) => {
+    const state = game({ trade: 2, tradeRow: [] });
+    state.turn.number = turn;
+    expect(choose(state).type).toBe(type);
+  });
+});
+
+describe("enemy bases", () => {
+  test("it destroys the most expensive outpost it can afford", () => {
+    const state = game({
+      combat: 5,
+      tradeRow: [],
+      enemyBases: ["tradingPost", "royalRedoubt", "defenseCenter"],
+    });
+    expect(choose(state)).toEqual({
+      type: "attackBase",
+      card: find(state, "defenseCenter"),
+    });
+  });
+
+  test("it scraps for the combat that destroys an outpost", () => {
+    const state = game({
+      bases: ["battleStation"],
+      tradeRow: [],
+      enemyBases: ["spaceStation"],
+    });
+    expect(choose(state)).toEqual({
+      type: "useAbility",
+      card: find(state, "battleStation"),
+      ability: "scrap",
+    });
+  });
+
+  test("it destroys a base that is not an outpost before attacking", () => {
+    const state = game({
+      combat: 6,
+      tradeRow: [],
+      enemyBases: ["blobWheel", "theHive"],
+    });
+    expect(choose(state)).toEqual({
+      type: "attackBase",
+      card: find(state, "theHive"),
+    });
+  });
+});
+
+describe("the end of the turn", () => {
+  test("it attacks with all its combat", () => {
+    const state = game({ combat: 4, tradeRow: [], enemyBases: ["theHive"] });
+    expect(choose(state)).toEqual({
+      type: "attackPlayer",
+      target: "1",
+      amount: 4,
+    });
+  });
+
+  test("it ends the turn when there is nothing left to do", () => {
+    const state = game({ tradeRow: [] });
+    expect(choose(state)).toEqual({ type: "endTurn" });
+  });
+});
