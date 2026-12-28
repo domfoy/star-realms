@@ -1,5 +1,5 @@
 import { copyShip, startAbility } from "./abilities";
-import { follows, mustDiscard, replaceWith } from "./effects";
+import { keepForLater, mustDiscard, replaceWith } from "./effects";
 import { startMainPhase } from "./turn";
 import type {
   Action,
@@ -7,12 +7,11 @@ import type {
   Choice,
   GameEvent,
   GameState,
-  InPlayCard,
-  PlayerId,
   QueuedEffect,
 } from "./types";
 import {
   acquireCard,
+  cardInPlay,
   destroyBase,
   discardCards,
   moveToDeck,
@@ -48,8 +47,7 @@ export function answer(
   if (choice.kind === "option" && action.type === "pickOption") {
     const effects = choice.options[action.index];
     if (!effects) return "This option does not exist";
-    // The ability has begun: what the option asks next cannot wait.
-    replaceWith(state, { ...takeAsked(state), first: false }, effects);
+    replaceWith(state, takeAsked(state), effects);
     return null;
   }
   if (choice.kind === "confirmAbility" && action.type === "confirm") {
@@ -118,12 +116,15 @@ function pickCards(
   }
 }
 
-/** Ends the pending choice, and takes the effect that asked it off the queue. */
+/**
+ * Ends the pending choice, and takes the effect that asked it off the queue. Its
+ * ability has begun: what takes the place of the effect cannot wait.
+ */
 function takeAsked(state: GameState): QueuedEffect {
   const asked = state.queue.shift();
   if (!asked) throw new Error("No effect is waiting for an answer");
   state.choice = null;
-  return asked;
+  return { ...asked, first: false };
 }
 
 /** Drops the rest of the ability that is asking, and keeps it for later this turn. */
@@ -134,21 +135,8 @@ function postpone(state: GameState, choice: Choice): string | null {
     state.choice = null;
     return null;
   }
-  const asked = takeAsked(state);
-  while (state.queue[0] && follows(state.queue[0], asked)) state.queue.shift();
-  const card = cardInPlay(state, asked.player, asked.source);
-  card.abilities[asked.ability] = "available";
+  keepForLater(state, takeAsked(state));
   return null;
-}
-
-function cardInPlay(
-  state: GameState,
-  player: PlayerId,
-  id: CardId | null,
-): InPlayCard {
-  const card = playerOf(state, player).inPlay.find((c) => c.id === id);
-  if (!card) throw new Error(`Not in play: ${id}`);
-  return card;
 }
 
 function checkPick(

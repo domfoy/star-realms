@@ -12,7 +12,7 @@ import type {
   SideState,
   Zone,
 } from "./types";
-import { cardsOnOffer, drawCards, playerOf } from "./zones";
+import { cardInPlay, cardsOnOffer, drawCards, playerOf } from "./zones";
 
 export function sideOf(state: GameState, player: PlayerId): SideState {
   const side = state.sides.find((s) => s.players.includes(player));
@@ -41,7 +41,107 @@ export function runQueue(state: GameState, events: GameEvent[]): void {
   while (!state.choice && !state.result) {
     const next = state.queue.shift();
     if (!next) return;
-    resolve(state, next, events);
+    if (canWaitForTargets(state, next)) keepForLater(state, next);
+    else resolve(state, next, events);
+  }
+}
+
+/** Whether an ability is about to begin that could wait, and would do nothing now. */
+function canWaitForTargets(state: GameState, queued: QueuedEffect): boolean {
+  if (!queued.first || !canWait(queued)) return false;
+  const effects = [queued, ...restOfAbility(state, queued)];
+  return !effects.some(({ player, source, effect }) =>
+    wouldDoSomething(state, player, source, effect),
+  );
+}
+
+/**
+ * Drops the rest of the ability that `queued`, just taken off the queue, belongs
+ * to, and keeps it for later this turn. It does not trigger again by itself.
+ */
+export function keepForLater(state: GameState, queued: QueuedEffect): void {
+  state.queue.splice(0, restOfAbility(state, queued).length);
+  const card = cardInPlay(state, queued.player, queued.source);
+  card.abilities[queued.ability] = "available";
+}
+
+/** The effects at the front of the queue that come after `queued` in its ability. */
+function restOfAbility(state: GameState, queued: QueuedEffect): QueuedEffect[] {
+  const end = state.queue.findIndex((next) => !follows(next, queued));
+  return end < 0 ? [...state.queue] : state.queue.slice(0, end);
+}
+
+/** Whether resolving this effect of the card `source` would change anything now. */
+export function wouldDoSomething(
+  state: GameState,
+  player: PlayerId,
+  source: CardId,
+  effect: Effect,
+): boolean {
+  const some = (effects: Effect[]) =>
+    effects.some((e) => wouldDoSomething(state, player, source, e));
+  const canDraw = () => {
+    const { deck, discard } = playerOf(state, player);
+    return deck.length > 0 || discard.length > 0;
+  };
+  switch (effect.kind) {
+    case "gainTrade":
+    case "gainCombat":
+    case "gainAuthority":
+    case "nextShipToTop":
+      return true;
+    case "draw":
+      return canDraw();
+    case "drawPerBlobPlayed":
+      return countBlobsPlayed(state) > 0 && canDraw();
+    case "opponentDiscards":
+      return rulesOf(state.mode).attackTargets(state, player).length > 0;
+    case "chooseOne":
+      return effect.options.some(some);
+    case "ifBases":
+      return (
+        countBases(state, player) >= effect.atLeast && some(effect.effects)
+      );
+    case "scrapCards":
+    case "destroyBase":
+    case "acquireShipFree":
+    case "copyShip":
+    case "discardThenDraw":
+      return cardsToPick(state, player, source, effect).length > 0;
+  }
+}
+
+/** The effects that ask to pick cards. */
+type PickEffect = Extract<
+  Effect,
+  {
+    kind:
+      | "scrapCards"
+      | "destroyBase"
+      | "acquireShipFree"
+      | "copyShip"
+      | "discardThenDraw";
+  }
+>;
+
+/** The cards that an effect of the card `source` can work on. */
+function cardsToPick(
+  state: GameState,
+  player: PlayerId,
+  source: CardId,
+  effect: PickEffect,
+): CardId[] {
+  switch (effect.kind) {
+    case "scrapCards":
+      return effect.from.flatMap((zone) => cardsIn(state, player, zone));
+    case "destroyBase":
+      return targetableBases(state, player);
+    case "acquireShipFree":
+      return cardsOnOffer(state).filter(isShip);
+    case "copyShip":
+      return shipsToCopy(state, player, source);
+    case "discardThenDraw":
+      return [...playerOf(state, player).hand];
   }
 }
 
@@ -50,7 +150,7 @@ function resolve(
   queued: QueuedEffect,
   events: GameEvent[],
 ): void {
-  const { player, effect } = queued;
+  const { player, source, effect } = queued;
   switch (effect.kind) {
     case "gainTrade":
       playerOf(state, player).trade += effect.amount;
@@ -78,40 +178,33 @@ function resolve(
       else if (others.length === 0) mustDiscard(state, target, events);
       else
         ask(state, queued, {
-          ...askedBy(state, queued),
+          ...askedBy(queued),
           kind: "pickPlayer",
           eligible: opponents,
         });
       return;
     }
     case "scrapCards": {
-      const eligible = effect.from.flatMap((zone) =>
-        cardsIn(state, player, zone),
-      );
+      const eligible = cardsToPick(state, player, source, effect);
       const { max } = effect;
       const min = effect.optional ? 0 : Math.min(max, eligible.length);
       askForCards(state, queued, "scrap", eligible, min, max);
       return;
     }
-    case "destroyBase":
-      askForCards(
-        state,
-        queued,
-        "destroyBase",
-        targetableBases(state, player),
-        0,
-        1,
-      );
+    case "destroyBase": {
+      const bases = cardsToPick(state, player, source, effect);
+      askForCards(state, queued, "destroyBase", bases, 0, 1);
       return;
+    }
     case "chooseOne":
       ask(state, queued, {
-        ...askedBy(state, queued),
+        ...askedBy(queued),
         kind: "option",
         options: effect.options,
       });
       return;
     case "acquireShipFree": {
-      const ships = cardsOnOffer(state).filter(isShip);
+      const ships = cardsToPick(state, player, source, effect);
       askForCards(state, queued, "acquireFree", ships, 1, 1);
       return;
     }
@@ -119,13 +212,13 @@ function resolve(
       state.turn.nextShipToTop += 1;
       return;
     case "copyShip": {
-      const ships = shipsToCopy(state, player, queued.source);
+      const ships = cardsToPick(state, player, source, effect);
       askForCards(state, queued, "copyShip", ships, 1, 1);
       return;
     }
     case "discardThenDraw": {
-      const { hand } = playerOf(state, player);
-      askForCards(state, queued, "discard", [...hand], 0, effect.max);
+      const hand = cardsToPick(state, player, source, effect);
+      askForCards(state, queued, "discard", hand, 0, effect.max);
       return;
     }
     case "drawPerBlobPlayed":
@@ -147,13 +240,18 @@ function ask(state: GameState, queued: QueuedEffect, choice: Choice): void {
 
 /** Who is asked, for which card, and whether the answer can wait. */
 function askedBy(
-  state: GameState,
-  { player, source, ability, first }: QueuedEffect,
+  queued: QueuedEffect,
 ): Pick<Choice, "player" | "source" | "postponable"> {
-  const canWait =
+  const { player, source, first } = queued;
+  return { player, source, postponable: first && canWait(queued) };
+}
+
+/** A ship's primary ability is immediate, and a scrapped card is gone. */
+function canWait({ ability, source }: QueuedEffect): boolean {
+  return (
     ability === "ally" ||
-    (ability === "primary" && defOf(source).type === "base");
-  return { player, source, postponable: first && canWait };
+    (ability === "primary" && defOf(source).type === "base")
+  );
 }
 
 type PickPurpose = Extract<Choice, { kind: "pickCards" }>["purpose"];
@@ -170,7 +268,7 @@ function askForCards(
   if (eligible.length === 0) skip(state, queued);
   else
     ask(state, queued, {
-      ...askedBy(state, queued),
+      ...askedBy(queued),
       kind: "pickCards",
       purpose,
       eligible,
@@ -186,7 +284,7 @@ function skip(state: GameState, skipped: QueuedEffect): void {
 }
 
 /** Whether `next`, queued right behind `effect`, belongs to the same use of an ability. */
-export function follows(next: QueuedEffect, effect: QueuedEffect): boolean {
+function follows(next: QueuedEffect, effect: QueuedEffect): boolean {
   return (
     !next.first &&
     next.player === effect.player &&

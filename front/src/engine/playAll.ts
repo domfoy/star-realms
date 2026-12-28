@@ -1,5 +1,6 @@
 import {
   abilityEffects,
+  hasEffectNow,
   needsDecision,
   playCard,
   startAbility,
@@ -26,7 +27,7 @@ const HAND_BASES = [
 /** Whether "Play all" would play or offer something. */
 export function canPlayAll(state: GameState): boolean {
   const player = playerOf(state, state.turn.active);
-  return player.hand.length > 0 || baseToOffer(player) !== undefined;
+  return player.hand.length > 0 || baseToOffer(state, player) !== undefined;
 }
 
 /** Starts the sequence with the cards now in hand. `continuePlayAll` runs it. */
@@ -59,7 +60,7 @@ export function continuePlayAll(
   const { playAll, active } = state.turn;
   if (!playAll) return false;
   const player = playerOf(state, active);
-  const base = baseToOffer(player);
+  const base = baseToOffer(state, player);
   if (base) {
     offer(state, player, base);
     return true;
@@ -91,8 +92,13 @@ function scrapsFromHand(effect: Effect): boolean {
  * The next base whose choice was not offered this turn. Those that use the
  * hand come first, the others once the hand is empty.
  */
-function baseToOffer(player: PlayerState): InPlayCard | undefined {
-  const bases = player.inPlay.filter((card) => canBeOffered(player, card));
+function baseToOffer(
+  state: GameState,
+  player: PlayerState,
+): InPlayCard | undefined {
+  const bases = player.inPlay.filter((card) =>
+    canBeOffered(state, player, card),
+  );
   const usingHand = HAND_BASES.flatMap((id) =>
     bases.filter((base) => defOf(base.id).id === id),
   );
@@ -100,28 +106,17 @@ function baseToOffer(player: PlayerState): InPlayCard | undefined {
   return player.hand.length === 0 ? bases[0] : undefined;
 }
 
-function canBeOffered(player: PlayerState, card: InPlayCard): boolean {
+function canBeOffered(
+  state: GameState,
+  player: PlayerState,
+  card: InPlayCard,
+): boolean {
   if (defOf(card.id).type !== "base" || card.offered) return false;
   if (card.abilities.primary !== "available") return false;
-  const effects = abilityEffects(card, "primary");
   return (
-    needsDecision(effects) &&
-    effects.some((effect) => wouldDoSomething(player, effect))
+    needsDecision(abilityEffects(card, "primary")) &&
+    hasEffectNow(state, player.id, card, "primary")
   );
-}
-
-/**
- * Whether an effect of a base's choice has cards to work on. A future base
- * whose primary needs a target must be handled here.
- */
-function wouldDoSomething(player: PlayerState, effect: Effect): boolean {
-  if (effect.kind === "draw")
-    return player.deck.length > 0 || player.discard.length > 0;
-  if (effect.kind === "scrapCards")
-    return effect.from.some(
-      (zone) => zone === "tradeRow" || player[zone].length > 0,
-    );
-  return true;
 }
 
 /** Opens the base's choice, asking first when it would begin without one. */

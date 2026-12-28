@@ -6,7 +6,8 @@ import {
 } from "../../src/engine/abilities";
 import { applyAction } from "../../src/engine/actions";
 import { cardDef } from "../../src/engine/cards";
-import type { Action, InPlayCard } from "../../src/engine/types";
+import type { Action, GameState, InPlayCard } from "../../src/engine/types";
+import { viewFor } from "../../src/engine/view";
 import { act, find, game, player } from "./helpers";
 
 test("p.4: ally abilities trigger in either order", () => {
@@ -215,4 +216,158 @@ test("an opponent's Mech World and Fleet HQ give you nothing", () => {
   expect(player(s, "0").combat).toBe(0);
   expect(player(s, "0").inPlay[0]?.abilities.ally).toBe("waiting");
   expect(player(s, "1").combat).toBe(0);
+});
+
+// Nothing to act on
+
+const NOTHING = "This ability has nothing to act on";
+const pickNone: Action = { type: "pickCards", cards: [] };
+
+/** Whether the view offers this ability, and what `applyAction` says of it. */
+function tryAbility(state: GameState, action: Action) {
+  const result = applyAction(state, "0", action);
+  return {
+    listed: viewFor(state, "0").legal.some(
+      (a) => JSON.stringify(a) === JSON.stringify(action),
+    ),
+    refusal: result.ok ? null : result.reason,
+  };
+}
+
+test("an ally ability without a card to scrap stays until there is one", () => {
+  const s0 = game({
+    bases: ["battleStation"],
+    hand: ["patrolMech"],
+    tradeRow: ["tradeBot"],
+  });
+  const card = find(s0, "patrolMech");
+  const ally: Action = { type: "useAbility", card, ability: "ally" };
+  const s1 = act(
+    s0,
+    { type: "playCard", card },
+    { type: "pickOption", index: 0 },
+  );
+  expect(s1).toMatchObject({ choice: null, queue: [] });
+  expect(player(s1, "0").inPlay[1]?.abilities.ally).toBe("available");
+  expect(tryAbility(s1, ally)).toEqual({ listed: false, refusal: NOTHING });
+
+  const tradeBot = find(s1, "tradeBot");
+  const s2 = act(s1, { type: "acquire", card: tradeBot });
+  // It waits for the player: it has triggered already.
+  expect(s2.choice).toBeNull();
+  expect(tryAbility(s2, ally)).toEqual({ listed: true, refusal: null });
+  const s3 = act(s2, ally);
+  expect(s3.choice).toMatchObject({ purpose: "scrap", eligible: [tradeBot] });
+  const s4 = act(s3, { type: "pickCards", cards: [tradeBot] });
+  expect(player(s4, "0").inPlay[1]?.abilities.ally).toBe("used");
+});
+
+test("an ability is kept when the one before it takes the last card", () => {
+  const s0 = game({ hand: ["patrolMech", "patrolMech"], discard: ["scout"] });
+  const s = act(
+    s0,
+    { type: "playCard", card: "patrolMech#1" },
+    { type: "pickOption", index: 0 },
+    { type: "playCard", card: "patrolMech#2" },
+    { type: "pickOption", index: 0 },
+    { type: "pickCards", cards: ["scout#1"] },
+  );
+  expect(s).toMatchObject({ choice: null, queue: [] });
+  expect(player(s, "0").inPlay.map((c) => c.abilities.ally)).toEqual([
+    "used",
+    "available",
+  ]);
+});
+
+test("an ally ability without a card to draw stays until there is one", () => {
+  const s0 = game({
+    bases: ["blobWheel"],
+    hand: ["blobFighter"],
+    tradeRow: ["tradeBot"],
+    trade: 1,
+  });
+  const card = find(s0, "blobFighter");
+  const ally: Action = { type: "useAbility", card, ability: "ally" };
+  const s1 = act(s0, { type: "playCard", card });
+  expect(tryAbility(s1, ally)).toEqual({ listed: false, refusal: NOTHING });
+  const s2 = act(s1, { type: "acquire", card: find(s1, "tradeBot") }, ally);
+  expect(player(s2, "0").hand).toEqual(["tradeBot#1"]);
+  expect(player(s2, "0").inPlay[1]?.abilities.ally).toBe("used");
+});
+
+test("a base with nothing to scrap is refused, then offered with a card", () => {
+  const s0 = game({ bases: ["junkyard"], tradeRow: ["tradeBot"], trade: 1 });
+  const card = find(s0, "junkyard");
+  const primary: Action = { type: "useAbility", card, ability: "primary" };
+  expect(tryAbility(s0, primary)).toEqual({ listed: false, refusal: NOTHING });
+  expect(viewFor(s0, "0").mainButton).toBe("endTurn");
+  const s1 = act(s0, { type: "acquire", card: find(s0, "tradeBot") });
+  expect(tryAbility(s1, primary)).toEqual({ listed: true, refusal: null });
+  expect(viewFor(s1, "0").mainButton).toBe("playAll");
+  expect(act(s1, { type: "playAll" }).choice).toMatchObject({
+    purpose: "scrap",
+    eligible: ["tradeBot#1"],
+  });
+});
+
+test("an ability put off is no longer offered once its target is gone", () => {
+  const s0 = game({
+    bases: ["portOfCall"],
+    hand: ["commandShip"],
+    enemyBases: ["blobWheel"],
+  });
+  const card = find(s0, "commandShip");
+  const ally: Action = { type: "useAbility", card, ability: "ally" };
+  const s1 = act(s0, { type: "playCard", card }, { type: "postpone" });
+  expect(tryAbility(s1, ally)).toEqual({ listed: true, refusal: null });
+  const s2 = act(s1, { type: "attackBase", card: find(s1, "blobWheel") });
+  expect(tryAbility(s2, ally)).toEqual({ listed: false, refusal: NOTHING });
+});
+
+test("an ability that has scrapped the last card is used, even with none to draw", () => {
+  const s0 = game({ bases: ["brainWorld"], discard: ["scout"] });
+  const s = act(
+    s0,
+    { type: "playAll" },
+    { type: "pickCards", cards: ["scout#1"] },
+  );
+  expect(s).toMatchObject({ choice: null, queue: [] });
+  expect(player(s, "0").inPlay[0]?.abilities.primary).toBe("used");
+});
+
+test("empty trade row slots are nothing to act on", () => {
+  const s0 = {
+    ...game({ bases: ["blobWheel"], hand: ["blobDestroyer"], tradeRow: [] }),
+    tradeDeck: [],
+  };
+  const card = find(s0, "blobDestroyer");
+  const s = act(s0, { type: "playCard", card });
+  expect(tryAbility(s, { type: "useAbility", card, ability: "ally" })).toEqual({
+    listed: false,
+    refusal: NOTHING,
+  });
+});
+
+test("choosing to scrap nothing uses the ability", () => {
+  const s0 = game({
+    bases: ["battleStation"],
+    hand: ["patrolMech"],
+    discard: ["scout"],
+  });
+  const s = act(
+    s0,
+    { type: "playCard", card: find(s0, "patrolMech") },
+    { type: "pickOption", index: 0 },
+    pickNone,
+  );
+  expect(player(s, "0").inPlay[1]?.abilities.ally).toBe("used");
+});
+
+test("a scrap ability with nothing to draw still scraps its card", () => {
+  const s0 = game({ hand: ["imperialFrigate"] });
+  const card = find(s0, "imperialFrigate");
+  const scrap: Action = { type: "useAbility", card, ability: "scrap" };
+  const s1 = act(s0, { type: "playCard", card });
+  expect(tryAbility(s1, scrap)).toEqual({ listed: true, refusal: null });
+  expect(act(s1, scrap).scrapHeap).toEqual([card]);
 });

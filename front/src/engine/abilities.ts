@@ -1,5 +1,5 @@
 import { cardDef, defOf } from "./cards";
-import { queueAbility } from "./effects";
+import { queueAbility, wouldDoSomething } from "./effects";
 import type {
   AbilityKind,
   AbilityStatus,
@@ -76,6 +76,24 @@ export function abilityEffects(
 ): Effect[] {
   const def = card.copyOf === null ? defOf(card.id) : cardDef(card.copyOf);
   return def[ability];
+}
+
+/**
+ * Whether using this ability would change anything now. A scrap ability always
+ * does: its card leaves play.
+ */
+export function hasEffectNow(
+  state: GameState,
+  player: PlayerId,
+  card: InPlayCard,
+  ability: AbilityKind,
+): boolean {
+  return (
+    ability === "scrap" ||
+    abilityEffects(card, ability).some((effect) =>
+      wouldDoSomething(state, player, card.id, effect),
+    )
+  );
 }
 
 /** Whether another card in play makes this card's ally ability trigger. */

@@ -447,15 +447,15 @@ test("Machine Base draws, then scraps from the hand", () => {
   });
 });
 
-test("Machine Base with nothing to draw or scrap is just used", () => {
+test("Machine Base with nothing to draw or scrap is refused", () => {
   const s0 = game({ bases: ["machineBase"] });
-  const s = act(s0, {
-    type: "useAbility",
-    card: find(s0, "machineBase"),
-    ability: "primary",
-  });
-  expect(s).toMatchObject({ choice: null, queue: [] });
-  expect(player(s, "0").inPlay[0]?.abilities.primary).toBe("used");
+  expect(
+    refusal(s0, {
+      type: "useAbility",
+      card: find(s0, "machineBase"),
+      ability: "primary",
+    }),
+  ).toBe("This ability has nothing to act on");
 });
 
 test("every card stays in exactly one zone through a scrap and a base destruction", () => {

@@ -4,6 +4,7 @@ import type {
   CardId,
   GameEvent,
   GameState,
+  InPlayCard,
   PlayerId,
   PlayerState,
 } from "./types";
@@ -15,6 +16,16 @@ export function playerOf(state: GameState, id: PlayerId): PlayerState {
   const player = state.players.find((p) => p.id === id);
   if (!player) throw new Error(`Unknown player: ${id}`);
   return player;
+}
+
+export function cardInPlay(
+  state: GameState,
+  player: PlayerId,
+  id: CardId | null,
+): InPlayCard {
+  const card = playerOf(state, player).inPlay.find((c) => c.id === id);
+  if (!card) throw new Error(`Not in play: ${id}`);
+  return card;
 }
 
 /** The only player who can act now. */

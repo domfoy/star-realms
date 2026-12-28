@@ -1,4 +1,9 @@
-import { playCard, startAbility, triggerAllies } from "./abilities";
+import {
+  hasEffectNow,
+  playCard,
+  startAbility,
+  triggerAllies,
+} from "./abilities";
 import { defOf, isShip } from "./cards";
 import { ANSWER_FIRST, answer } from "./choices";
 import { runQueue, sideOf } from "./effects";
@@ -117,6 +122,8 @@ function useAbility(
   if (!inPlay) return "This card is not in play";
   const status = inPlay.abilities[ability];
   if (status !== "available") return UNAVAILABLE[status];
+  if (!hasEffectNow(state, playerId, inPlay, ability))
+    return "This ability has nothing to act on";
   if (ability === "scrap") {
     // The card leaves play before its effects resolve.
     player.inPlay = player.inPlay.filter((c) => c !== inPlay);
@@ -212,10 +219,13 @@ export function legalActions(state: GameState, player: PlayerId): Action[] {
   const { hand, inPlay, trade, combat } = playerOf(state, player);
   const legal: Action[] = hand.map((card) => ({ type: "playCard", card }));
   if (canPlayAll(state)) legal.push({ type: "playAll" });
-  for (const { id, abilities } of inPlay)
+  for (const card of inPlay)
     for (const ability of ABILITIES)
-      if (abilities[ability] === "available")
-        legal.push({ type: "useAbility", card: id, ability });
+      if (
+        card.abilities[ability] === "available" &&
+        hasEffectNow(state, player, card, ability)
+      )
+        legal.push({ type: "useAbility", card: card.id, ability });
   for (const card of cardsOnOffer(state))
     if (defOf(card).cost <= trade) legal.push({ type: "acquire", card });
   for (const card of targetableBases(state, player))
