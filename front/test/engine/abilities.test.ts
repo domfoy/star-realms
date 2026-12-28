@@ -208,3 +208,11 @@ test("Fleet HQ gives nothing for a base", () => {
   const s = act(s0, { type: "playCard", card: find(s0, "battleStation") });
   expect(player(s, "0").combat).toBe(0);
 });
+
+test("an opponent's Mech World and Fleet HQ give you nothing", () => {
+  const s0 = game({ enemyBases: ["mechWorld", "fleetHq"], hand: ["cutter"] });
+  const s = act(s0, { type: "playCard", card: find(s0, "cutter") });
+  expect(player(s, "0").combat).toBe(0);
+  expect(player(s, "0").inPlay[0]?.abilities.ally).toBe("waiting");
+  expect(player(s, "1").combat).toBe(0);
+});

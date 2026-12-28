@@ -1,6 +1,12 @@
 import { abilityEffects, playCard, triggerAllies } from "./abilities";
 import { defOf } from "./cards";
-import { queueAbility, runQueue, sideOf } from "./effects";
+import {
+  ANSWER_FIRST,
+  answer,
+  queueAbility,
+  runQueue,
+  sideOf,
+} from "./effects";
 import { attackablePlayers, rulesOf, targetableBases } from "./modes/standard";
 import { endTurn } from "./turn";
 import type {
@@ -28,7 +34,9 @@ export function applyAction(
   action: Action,
 ): ActionResult {
   if (state.result) return { ok: false, reason: "The game is over" };
-  if (player !== state.turn.active)
+  if (state.choice && player !== state.choice.player)
+    return { ok: false, reason: ANSWER_FIRST };
+  if (!state.choice && player !== state.turn.active)
     return { ok: false, reason: "It is not your turn" };
   const next = structuredClone(state);
   const events: GameEvent[] = [];
@@ -60,6 +68,7 @@ function perform(
   action: Action,
   events: GameEvent[],
 ): string | null {
+  if (state.choice) return answer(state, action, events);
   switch (action.type) {
     case "playCard":
       if (!playerOf(state, player).hand.includes(action.card))
