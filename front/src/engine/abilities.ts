@@ -26,6 +26,24 @@ function freshAbilities(def: CardDef): InPlayCard["abilities"] {
   };
 }
 
+const DECISIONS: ReadonlySet<Effect["kind"]> = new Set<Effect["kind"]>([
+  "scrapCards",
+  "destroyBase",
+  "chooseOne",
+  "acquireShipFree",
+  "copyShip",
+  "discardThenDraw",
+]);
+
+/** Whether resolving these effects asks the player something. */
+export function needsDecision(effects: Effect[]): boolean {
+  return effects.some((effect) =>
+    effect.kind === "ifBases"
+      ? needsDecision(effect.effects)
+      : DECISIONS.has(effect.kind),
+  );
+}
+
 /** Adds a card to those in play, without triggering anything. */
 export function putInPlay(player: PlayerState, card: CardId): InPlayCard {
   const inPlay: InPlayCard = {
@@ -38,9 +56,30 @@ export function putInPlay(player: PlayerState, card: CardId): InPlayCard {
   return inPlay;
 }
 
+/** Queues a base's primary ability, unless it has to wait for its owner. */
+function runBasePrimary(
+  state: GameState,
+  playerId: PlayerId,
+  base: InPlayCard,
+): void {
+  const { primary } = defOf(base.id);
+  if (base.abilities.primary !== "available" || needsDecision(primary)) return;
+  base.abilities.primary = "used";
+  queueAbility(state, playerId, base.id, "primary", primary);
+}
+
+/** Makes the player's cards in play fresh, then runs what needs no decision. */
+export function startAbilities(state: GameState, playerId: PlayerId): void {
+  for (const card of playerOf(state, playerId).inPlay) {
+    card.abilities = freshAbilities(defOf(card.id));
+    card.offered = false;
+    runBasePrimary(state, playerId, card);
+  }
+}
+
 /**
  * Moves a card from the hand into play. A ship's primary ability is queued at
- * once; a base keeps its own available.
+ * once, and so is a base's when it needs no decision.
  */
 export function playCard(
   state: GameState,
@@ -57,5 +96,7 @@ export function playCard(
   if (def.type === "ship") {
     inPlay.abilities.primary = "used";
     queueAbility(state, playerId, card, "primary", def.primary);
+  } else {
+    runBasePrimary(state, playerId, inPlay);
   }
 }

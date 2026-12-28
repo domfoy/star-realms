@@ -1,4 +1,4 @@
-import { putInPlay } from "../../src/engine/abilities";
+import { needsDecision, putInPlay } from "../../src/engine/abilities";
 import { applyAction } from "../../src/engine/actions";
 import { CARD_DEFS, defOf } from "../../src/engine/cards";
 import { newTurn } from "../../src/engine/turn";
@@ -27,7 +27,8 @@ export interface GamePatch {
  * A two-player game in the main phase, described with def ids. `hand`, `deck`,
  * `bases`, `trade`... belong to the active player, `enemy...` to the other one.
  * The trade deck and Explorer pile hold the real copies that were not asked for,
- * in a fixed order. A short `tradeRow` is completed with empty slots.
+ * in a fixed order. A short `tradeRow` is completed with empty slots. Bases
+ * have their primary "used" when it needs no decision, "available" otherwise.
  */
 export function game(patch: GamePatch = {}): GameState {
   const copies = new Map<string, number>();
@@ -61,8 +62,17 @@ export function game(patch: GamePatch = {}): GameState {
     ...seat(active === "0" ? "1" : "0"),
     hand: cards(patch.enemyHand),
   };
-  for (const base of cards(patch.bases)) putInPlay(you, base);
-  for (const base of cards(patch.enemyBases)) putInPlay(enemy, base);
+  // A primary that needs no decision has already run; its income is not added.
+  const putBase = (owner: PlayerState, card: CardId) => {
+    const { abilities } = putInPlay(owner, card);
+    if (
+      abilities.primary === "available" &&
+      !needsDecision(defOf(card).primary)
+    )
+      abilities.primary = "used";
+  };
+  for (const base of cards(patch.bases)) putBase(you, base);
+  for (const base of cards(patch.enemyBases)) putBase(enemy, base);
   const requestedRow = patch.tradeRow && cards(patch.tradeRow);
 
   // Built last: these are the real copies nobody asked for.

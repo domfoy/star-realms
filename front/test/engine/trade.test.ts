@@ -47,3 +47,14 @@ test("only the trade row and the top Explorer are for sale", () => {
     );
   }
 });
+
+test("a refusal from inside an action leaves the state untouched", () => {
+  const s0 = game({ trade: 2, tradeRow });
+  const before = structuredClone(s0);
+  const card = find(s0, "ram");
+  expect(applyAction(s0, "0", { type: "acquire", card })).toEqual({
+    ok: false,
+    reason: "Not enough trade",
+  });
+  expect(s0).toEqual(before);
+});

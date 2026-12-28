@@ -132,8 +132,6 @@ test("actions that are not supported yet are refused, not thrown", () => {
     { type: "playAll" },
     { type: "confirm" },
     { type: "postpone" },
-    { type: "attackBase", card },
-    { type: "attackPlayer", target: "1", amount: 5 },
     { type: "useAbility", card, ability: "scrap" },
     { type: "pickCards", cards: [card] },
     { type: "pickOption", index: 0 },

@@ -75,3 +75,16 @@ export function acquireCard(
   playerOf(state, playerId).discard.push(card);
   events.push({ type: "acquired", player: playerId, card });
 }
+
+/** Moves a base from play to its owner's discard pile, as a plain card. */
+export function destroyBase(
+  state: GameState,
+  card: CardId,
+  events: GameEvent[],
+): void {
+  const owner = state.players.find((p) => p.inPlay.some((c) => c.id === card));
+  if (!owner) throw new Error(`Not in play: ${card}`);
+  owner.inPlay = owner.inPlay.filter((c) => c.id !== card);
+  owner.discard.push(card);
+  events.push({ type: "baseDestroyed", player: owner.id, card });
+}

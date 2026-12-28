@@ -1,3 +1,4 @@
+import { startAbilities } from "./abilities";
 import { defOf } from "./cards";
 import { rulesOf } from "./modes/standard";
 import type { GameEvent, GameState, PlayerId, TurnState } from "./types";
@@ -38,4 +39,5 @@ function startTurn(
 ): void {
   state.turn = newTurn(state.turn.number + 1, player);
   events.push({ type: "turnStarted", player });
+  startAbilities(state, player);
 }
