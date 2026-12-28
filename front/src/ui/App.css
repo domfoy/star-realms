@@ -1,6 +1,5 @@
 /* Short messages, in the free space above the main button. */
 .notices {
-  --u: min(1vw, 1.7778vh);
   position: fixed;
   z-index: 30;
   right: calc(0.9 * var(--u));

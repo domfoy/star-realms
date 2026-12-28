@@ -6,6 +6,7 @@ import { useMatch } from "../match/useMatch";
 import { Board } from "./Board";
 import { namesOf } from "./describe";
 import { EndScreen } from "./EndScreen";
+import { ignoreHeldKey } from "./heldKeys";
 import { PassScreen } from "./PassScreen";
 import { StartScreen } from "./StartScreen";
 import "./App.css";
@@ -20,7 +21,7 @@ export function App(props: {
   const [match, setMatch] = useState<MatchState | null>(null);
   const dropSecondClick = useScreenGuard();
   return (
-    <div onClickCapture={dropSecondClick}>
+    <div onClickCapture={dropSecondClick} onKeyDown={ignoreHeldKey}>
       {match ? (
         <MatchScreen
           key={match.setup.id}

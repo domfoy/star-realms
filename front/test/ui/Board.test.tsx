@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { act, find, game, player } from "../engine/helpers";
@@ -291,4 +292,48 @@ test("during the opponent's turn, shows the cards and pools they use", () => {
   expect(names("group")).toContain("Bob: 54 authority");
   expect(area("Your hand").getByLabelText(/^Viper/)).toBeTruthy();
   expect(clickable()).toEqual([]);
+});
+
+test("an ally ability with nothing to scrap is lit once there is a card", async () => {
+  const s0 = game({
+    bases: ["battleStation"],
+    hand: ["patrolMech"],
+    tradeRow: ["tradeBot"],
+  });
+  const card = find(s0, "patrolMech");
+  const before = act(
+    s0,
+    { type: "playCard", card },
+    { type: "pickOption", index: 0 },
+  );
+  const board = showBoard(before);
+  expect(names("group", area("Played cards"))).toEqual([
+    "Patrol Mech, Machine Cult ship, cost 4",
+  ]);
+  const after = act(before, { type: "acquire", card: "tradeBot#1" });
+  board.update(viewMatch(matchOf(after), "0"));
+  await board.user.click(
+    area("Played cards").getByRole("button", {
+      name: "Patrol Mech, Machine Cult ship, cost 4, can be picked",
+    }),
+  );
+  expect(board.act).toHaveBeenCalledWith({
+    type: "useAbility",
+    card,
+    ability: "ally",
+  });
+});
+
+// jsdom has no layout: the style sheet is read.
+test("held upright, a phone is asked to turn, over a board that stays", () => {
+  showBoard(game({ hand: ["scout"] }));
+  const message = screen.getByText("Turn your phone");
+  expect(message.closest(".board")).not.toBeNull();
+  expect(area("Your hand").getAllByRole("button")).toHaveLength(1);
+  const css = readFileSync("src/ui/Board.css", "utf8");
+  const [always, upright] = css.split(
+    "@media (orientation: portrait) and (max-width: 600px) {",
+  );
+  expect(always).toMatch(/\.board__turn-phone \{\s*display: none;/);
+  expect(upright).toMatch(/\.board__turn-phone \{[^}]*display: grid;/);
 });

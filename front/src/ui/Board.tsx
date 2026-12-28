@@ -15,6 +15,7 @@ import { CardInPlay } from "./CardInPlay";
 import { useCardZoom } from "./CardZoom";
 import { ChoicePanel } from "./ChoicePanel";
 import { namesOf } from "./describe";
+import { REPEATS } from "./heldKeys";
 import { Amount } from "./icons";
 import { Labels } from "./Labels";
 import { Menu, PileWindow } from "./Menu";
@@ -258,7 +259,7 @@ export function Board(props: {
           </button>
         )}
       </div>
-      <div className="board__undo">
+      <div className="board__undo" {...REPEATS}>
         <button
           type="button"
           className="button"
@@ -310,6 +311,7 @@ export function Board(props: {
         />
       )}
       {zoom}
+      <p className="board__turn-phone">Turn your phone</p>
     </main>
   );
 }
