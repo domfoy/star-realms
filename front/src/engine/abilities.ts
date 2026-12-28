@@ -89,19 +89,24 @@ function hasAlly(player: PlayerState, card: InPlayCard): boolean {
   );
 }
 
+/** Uses one of the card's abilities: marks it used and queues its effects. */
+export function startAbility(
+  state: GameState,
+  playerId: PlayerId,
+  card: InPlayCard,
+  ability: AbilityKind,
+): void {
+  card.abilities[ability] = "used";
+  const effects = abilityEffects(card, ability);
+  queueAbility(state, playerId, card.id, ability, effects);
+}
+
 /** Uses and queues every waiting ally ability of the active player that has an ally. */
 export function triggerAllies(state: GameState): void {
   const player = playerOf(state, state.turn.active);
   for (const card of player.inPlay) {
     if (card.abilities.ally !== "waiting" || !hasAlly(player, card)) continue;
-    card.abilities.ally = "used";
-    queueAbility(
-      state,
-      player.id,
-      card.id,
-      "ally",
-      abilityEffects(card, "ally"),
-    );
+    startAbility(state, player.id, card, "ally");
   }
 }
 
@@ -128,8 +133,7 @@ function runBasePrimary(
 ): void {
   const { primary } = defOf(base.id);
   if (base.abilities.primary !== "available" || needsDecision(primary)) return;
-  base.abilities.primary = "used";
-  queueAbility(state, playerId, base.id, "primary", primary);
+  startAbility(state, playerId, base, "primary");
 }
 
 /** Makes the player's cards in play fresh, then runs what needs no decision. */
@@ -159,8 +163,7 @@ export function playCard(
   events.push({ type: "played", player: playerId, card });
   if (def.type === "ship") {
     rewardShip(player, events);
-    inPlay.abilities.primary = "used";
-    queueAbility(state, playerId, card, "primary", def.primary);
+    startAbility(state, playerId, inPlay, "primary");
   } else {
     runBasePrimary(state, playerId, inPlay);
   }
@@ -176,6 +179,7 @@ export function copyShip(
   playerId: PlayerId,
   needle: CardId,
   original: CardId,
+  events: GameEvent[],
 ): Effect[] {
   const { inPlay } = playerOf(state, playerId);
   const copy = inPlay.find((c) => c.id === needle);
@@ -183,6 +187,12 @@ export function copyShip(
   if (!copy || !copied) throw new Error(`Not in play: ${needle}, ${original}`);
   const def = copied.copyOf === null ? defOf(original) : cardDef(copied.copyOf);
   copy.copyOf = def.id;
+  events.push({
+    type: "copied",
+    player: playerId,
+    card: needle,
+    copyOf: def.id,
+  });
   copy.abilities = { ...freshAbilities(def), primary: "used" };
   for (const played of state.turn.played)
     if (played.card === needle) played.factions = factionsOf(copy);

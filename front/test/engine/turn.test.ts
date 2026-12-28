@@ -125,11 +125,10 @@ test("only a card in hand can be played", () => {
   }
 });
 
-test("actions that are not supported yet are refused, not thrown", () => {
+test("answers are refused when nothing is asked", () => {
   const s0 = game({ combat: 5, bases: ["blobWheel"] });
   const card = find(s0, "blobWheel");
   const actions: Action[] = [
-    { type: "playAll" },
     { type: "confirm" },
     { type: "postpone" },
     { type: "pickCards", cards: [card] },
@@ -140,7 +139,7 @@ test("actions that are not supported yet are refused, not thrown", () => {
   for (const action of actions) {
     expect(applyAction(s0, "0", action)).toEqual({
       ok: false,
-      reason: "This action is not possible yet",
+      reason: "There is no choice to answer",
     });
   }
 });

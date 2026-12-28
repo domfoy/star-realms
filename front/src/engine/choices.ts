@@ -1,4 +1,4 @@
-import { copyShip } from "./abilities";
+import { copyShip, startAbility } from "./abilities";
 import { follows, mustDiscard, replaceWith } from "./effects";
 import { startMainPhase } from "./turn";
 import type {
@@ -7,6 +7,8 @@ import type {
   Choice,
   GameEvent,
   GameState,
+  InPlayCard,
+  PlayerId,
   QueuedEffect,
 } from "./types";
 import {
@@ -50,6 +52,13 @@ export function answer(
     replaceWith(state, { ...takeAsked(state), first: false }, effects);
     return null;
   }
+  if (choice.kind === "confirmAbility" && action.type === "confirm") {
+    // "Play all" asked this, before queuing the ability.
+    state.choice = null;
+    const card = cardInPlay(state, choice.player, choice.source);
+    startAbility(state, choice.player, card, choice.ability);
+    return null;
+  }
   if (choice.kind === "pickPlayer" && action.type === "pickPlayer") {
     if (!choice.eligible.includes(action.player))
       return "This player cannot be picked";
@@ -61,7 +70,8 @@ export function answer(
     // Buying the ship asked this, not a queued effect.
     state.choice = null;
     state.turn.nextShipToTop -= 1;
-    if (action.to === "deck") moveToDeck(state, choice.player, choice.card);
+    if (action.to === "deck")
+      moveToDeck(state, choice.player, choice.card, events);
     return null;
   }
   return ANSWER_FIRST;
@@ -99,7 +109,7 @@ function pickCards(
       return;
     case "copyShip":
       for (const card of cards) {
-        const primary = copyShip(state, player, asked.source, card);
+        const primary = copyShip(state, player, asked.source, card, events);
         replaceWith(state, asked, primary);
       }
       return;
@@ -119,14 +129,26 @@ function takeAsked(state: GameState): QueuedEffect {
 /** Drops the rest of the ability that is asking, and keeps it for later this turn. */
 function postpone(state: GameState, choice: Choice): string | null {
   if (!choice.postponable) return "This choice cannot wait";
+  if (choice.kind === "confirmAbility") {
+    // The ability has not begun: it is still available, and not queued.
+    state.choice = null;
+    return null;
+  }
   const asked = takeAsked(state);
   while (state.queue[0] && follows(state.queue[0], asked)) state.queue.shift();
-  const card = playerOf(state, asked.player).inPlay.find(
-    (c) => c.id === asked.source,
-  );
-  if (!card) throw new Error(`Not in play: ${asked.source}`);
+  const card = cardInPlay(state, asked.player, asked.source);
   card.abilities[asked.ability] = "available";
   return null;
+}
+
+function cardInPlay(
+  state: GameState,
+  player: PlayerId,
+  id: CardId | null,
+): InPlayCard {
+  const card = playerOf(state, player).inPlay.find((c) => c.id === id);
+  if (!card) throw new Error(`Not in play: ${id}`);
+  return card;
 }
 
 function checkPick(

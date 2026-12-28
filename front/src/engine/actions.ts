@@ -1,8 +1,14 @@
-import { abilityEffects, playCard, triggerAllies } from "./abilities";
+import { playCard, startAbility, triggerAllies } from "./abilities";
 import { defOf, isShip } from "./cards";
 import { ANSWER_FIRST, answer } from "./choices";
-import { queueAbility, runQueue, sideOf } from "./effects";
+import { runQueue, sideOf } from "./effects";
 import { attackablePlayers, rulesOf, targetableBases } from "./modes/standard";
+import {
+  canPlayAll,
+  continuePlayAll,
+  forgetCardsGone,
+  startPlayAll,
+} from "./playAll";
 import { endTurn } from "./turn";
 import type {
   AbilityKind,
@@ -10,6 +16,7 @@ import type {
   Action,
   ActionResult,
   CardId,
+  Choice,
   GameEvent,
   GameState,
   PlayerId,
@@ -18,6 +25,7 @@ import {
   acquireCard,
   cardsOnOffer,
   destroyBase,
+  mustAct,
   playerOf,
   scrapCard,
 } from "./zones";
@@ -41,13 +49,20 @@ export function applyAction(
   return { ok: true, state: next, events };
 }
 
-/** Runs the queue, and the ally abilities it makes trigger, until nothing is left to do. */
+/**
+ * Runs the queue, the ally abilities it makes trigger, then the next step of
+ * "Play all", until nothing is left to do or a choice is pending.
+ */
 function settle(state: GameState, events: GameEvent[]): void {
+  forgetCardsGone(state);
   do {
-    runQueue(state, events);
-    if (state.choice || state.result) return;
-    triggerAllies(state);
-  } while (state.queue.length > 0);
+    do {
+      runQueue(state, events);
+      if (state.result) state.turn.playAll = null;
+      if (state.choice || state.result) return;
+      triggerAllies(state);
+    } while (state.queue.length > 0);
+  } while (continuePlayAll(state, events));
 }
 
 const UNAVAILABLE: Record<Exclude<AbilityStatus, "available">, string> = {
@@ -78,11 +93,13 @@ function perform(
       return attackPlayer(state, player, action.target, action.amount, events);
     case "attackBase":
       return attackBase(state, player, action.card, events);
+    case "playAll":
+      return startPlayAll(state);
     case "endTurn":
       endTurn(state, events);
       return null;
     default:
-      return "This action is not possible yet";
+      return "There is no choice to answer";
   }
 }
 
@@ -98,15 +115,14 @@ function useAbility(
   if (!inPlay) return "This card is not in play";
   const status = inPlay.abilities[ability];
   if (status !== "available") return UNAVAILABLE[status];
-  const effects = abilityEffects(inPlay, ability);
   if (ability === "scrap") {
     // The card leaves play before its effects resolve.
     player.inPlay = player.inPlay.filter((c) => c !== inPlay);
     scrapCard(state, playerId, card, events);
-  } else {
-    inPlay.abilities[ability] = "used";
   }
-  queueAbility(state, playerId, card, ability, effects);
+  // "Play all" does not offer again what the player has opened.
+  if (ability === "primary") inPlay.offered = true;
+  startAbility(state, playerId, inPlay, ability);
   return null;
 }
 
@@ -179,4 +195,76 @@ function attackBase(
   player.combat -= defense;
   destroyBase(state, card, events);
   return null;
+}
+
+const ABILITIES: AbilityKind[] = ["primary", "ally", "scrap"];
+
+/**
+ * What the player can do now: nothing for one who has to wait, only answers
+ * while a choice is pending. An attack on a player is listed with all the
+ * combat, though a smaller amount is accepted too.
+ */
+export function legalActions(state: GameState, player: PlayerId): Action[] {
+  if (state.result || player !== mustAct(state)) return [];
+  if (state.choice) return legalAnswers(state.choice);
+  const { hand, inPlay, trade, combat } = playerOf(state, player);
+  const legal: Action[] = hand.map((card) => ({ type: "playCard", card }));
+  if (canPlayAll(state)) legal.push({ type: "playAll" });
+  for (const { id, abilities } of inPlay)
+    for (const ability of ABILITIES)
+      if (abilities[ability] === "available")
+        legal.push({ type: "useAbility", card: id, ability });
+  for (const card of cardsOnOffer(state))
+    if (defOf(card).cost <= trade) legal.push({ type: "acquire", card });
+  for (const card of targetableBases(state, player))
+    if (defOf(card).defense <= combat) legal.push({ type: "attackBase", card });
+  if (combat > 0)
+    for (const target of attackablePlayers(state, player))
+      legal.push({ type: "attackPlayer", target, amount: combat });
+  legal.push({ type: "endTurn" });
+  return legal;
+}
+
+function legalAnswers(choice: Choice): Action[] {
+  const answers = answersTo(choice);
+  return choice.postponable ? [...answers, { type: "postpone" }] : answers;
+}
+
+function answersTo(choice: Choice): Action[] {
+  switch (choice.kind) {
+    case "pickCards":
+      return picks(choice.eligible, choice.min, choice.max).map((cards) => ({
+        type: "pickCards",
+        cards,
+      }));
+    case "option":
+      return choice.options.map((_, index) => ({ type: "pickOption", index }));
+    case "confirmAbility":
+      return [{ type: "confirm" }];
+    case "pickPlayer":
+      return choice.eligible.map((player) => ({ type: "pickPlayer", player }));
+    case "destination":
+      return [
+        { type: "pickDestination", to: "deck" },
+        { type: "pickDestination", to: "discard" },
+      ];
+  }
+}
+
+/** Every way to pick `min` to `max` cards, smallest picks first. */
+function picks(cards: CardId[], min: number, max: number): CardId[][] {
+  const bySize: CardId[][][] = [];
+  for (let size = min; size <= Math.min(max, cards.length); size += 1)
+    bySize.push(combinations(cards, size));
+  return bySize.flat();
+}
+
+function combinations(cards: CardId[], size: number): CardId[][] {
+  if (size === 0) return [[]];
+  return cards.flatMap((card, index) =>
+    combinations(cards.slice(index + 1), size - 1).map((rest) => [
+      card,
+      ...rest,
+    ]),
+  );
 }

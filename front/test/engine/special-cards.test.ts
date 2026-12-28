@@ -133,7 +133,10 @@ test("Blob Carrier takes any ship for free onto the deck", () => {
   expect(none.ok).toBe(false);
   const pick: Action = { type: "pickCards", cards: ["flagship#1"] };
   expect(applyAction(s1, "0", pick)).toMatchObject({
-    events: [{ type: "acquired", player: "0", card: "flagship#1" }],
+    events: [
+      { type: "acquired", player: "0", card: "flagship#1" },
+      { type: "movedToDeck", player: "0", card: "flagship#1" },
+    ],
   });
   const s2 = act(s1, pick);
   expect(player(s2, "0")).toMatchObject({
@@ -186,6 +189,15 @@ test("Freighter's ally ability asks where the next ship goes", () => {
   expect(player(s2, "0")).toMatchObject({ trade: 8, discard: ["ram#1"] });
   expect(s2.tradeRow[0]).toBe(s1.tradeDeck[0]);
   expect(allCards(s2).sort()).toEqual(cards);
+  const toDeck = applyAction(s2, "0", { type: "pickDestination", to: "deck" });
+  expect(toDeck).toMatchObject({
+    events: [{ type: "movedToDeck", player: "0", card: "ram#1" }],
+  });
+  const toDiscard = applyAction(s2, "0", {
+    type: "pickDestination",
+    to: "discard",
+  });
+  expect(toDiscard).toMatchObject({ events: [] });
   const s3 = act(s2, { type: "pickDestination", to: "deck" });
   expect(player(s3, "0")).toMatchObject({
     deck: ["ram#1", "scout#1"],
@@ -318,7 +330,16 @@ test("Stealth Needle copies a ship in play, its faction and its abilities", () =
     max: 1,
     postponable: false,
   });
-  const s2 = act(s1, { type: "pickCards", cards: ["ram#1"] });
+  const pick: Action = { type: "pickCards", cards: ["ram#1"] };
+  const answered = applyAction(s1, "0", pick);
+  if (!answered.ok) throw new Error(answered.reason);
+  expect(answered.events[0]).toEqual({
+    type: "copied",
+    player: "0",
+    card: "stealthNeedle#1",
+    copyOf: "ram",
+  });
+  const s2 = answered.state;
   expect(player(s2, "0").combat).toBe(14);
   expect(player(s2, "0").inPlay[1]).toMatchObject({
     copyOf: "ram",
@@ -333,6 +354,47 @@ test("Stealth Needle copies a ship in play, its faction and its abilities", () =
   expect(player(s3, "0").trade).toBe(3);
   expect(s3.scrapHeap).toEqual(["stealthNeedle#1"]);
   expect(player(s3, "0").inPlay.map((c) => c.id)).toEqual(["ram#1"]);
+});
+
+test("a postponed ally ability and its copy are each used once, later", () => {
+  const s0 = game({
+    bases: ["blobWheel"],
+    hand: ["blobCarrier", "stealthNeedle"],
+    tradeRow,
+  });
+  const later: Action = { type: "postpone" };
+  const s1 = act(play(s0, "blobCarrier"), later);
+  const s2 = act(play(s1, "stealthNeedle"), {
+    type: "pickCards",
+    cards: ["blobCarrier#1"],
+  });
+  expect(s2.choice).toMatchObject({
+    source: "stealthNeedle#1",
+    purpose: "acquireFree",
+    postponable: true,
+  });
+  const s3 = act(s2, later);
+  expect(s3).toMatchObject({ choice: null, queue: [] });
+  expect(player(s3, "0").combat).toBe(14);
+  const use = (card: string): Action => ({
+    type: "useAbility",
+    card,
+    ability: "ally",
+  });
+  const s4 = act(
+    s3,
+    use("blobCarrier#1"),
+    { type: "pickCards", cards: ["ram#1"] },
+    use("stealthNeedle#1"),
+    { type: "pickCards", cards: ["cutter#1"] },
+  );
+  expect(player(s4, "0").deck).toEqual(["cutter#1", "ram#1"]);
+  expect(s4).toMatchObject({ choice: null, queue: [] });
+  for (const card of ["blobCarrier#1", "stealthNeedle#1"])
+    expect(applyAction(s4, "0", use(card))).toEqual({
+      ok: false,
+      reason: "This ability has already been used",
+    });
 });
 
 test("a copied primary ability asks its own choice", () => {

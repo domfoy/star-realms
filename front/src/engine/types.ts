@@ -154,6 +154,8 @@ export type GameEvent =
       resource: "trade" | "combat" | "authority";
       amount: number;
     }
+  | { type: "movedToDeck"; player: PlayerId; card: CardId } // on top, once acquired
+  | { type: "copied"; player: PlayerId; card: CardId; copyOf: string } // a def id
   | { type: "attacked"; player: PlayerId; target: PlayerId; amount: number }
   | { type: "mustDiscard"; player: PlayerId }
   | { type: "won"; players: PlayerId[] };
@@ -161,6 +163,41 @@ export type GameEvent =
 export type ActionResult =
   | { ok: true; state: GameState; events: GameEvent[] }
   | { ok: false; reason: string };
+
+export type MainButton = "playAll" | "attack" | "endTurn";
+
+export interface PlayerView {
+  id: PlayerId;
+  side: number;
+  authority: number;
+  trade: number;
+  combat: number;
+  hand: CardId[] | null; // null: not yours
+  handCount: number;
+  deckCount: number;
+  discard: CardId[];
+  inPlay: InPlayCard[];
+  pendingDiscards: number;
+}
+
+/** What one player may see of the game. */
+export interface GameView {
+  you: PlayerId;
+  active: PlayerId;
+  turnNumber: number;
+  phase: "discard" | "main";
+  players: PlayerView[];
+  tradeRow: (CardId | null)[];
+  tradeDeckCount: number;
+  explorer: CardId | null;
+  explorerCount: number;
+  scrapHeap: CardId[];
+  choice: Choice | null; // null unless it is yours
+  waitingFor: PlayerId; // who must act
+  legal: Action[];
+  mainButton: MainButton | null; // null when you cannot act
+  result: GameState["result"];
+}
 
 /** Everything that depends on the game mode. */
 export interface ModeRules {

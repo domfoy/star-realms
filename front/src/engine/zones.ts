@@ -17,6 +17,11 @@ export function playerOf(state: GameState, id: PlayerId): PlayerState {
   return player;
 }
 
+/** The only player who can act now. */
+export function mustAct(state: GameState): PlayerId {
+  return state.choice?.player ?? state.turn.active;
+}
+
 /** Removes `card` from a pile; false when it is not there. */
 export function removeFrom(pile: CardId[], card: CardId): boolean {
   const index = pile.indexOf(card);
@@ -77,10 +82,9 @@ export function acquireCard(
   events: GameEvent[],
 ): void {
   takeFromOffer(state, card);
-  const player = playerOf(state, playerId);
-  if (to === "deck") player.deck.unshift(card);
-  else player.discard.push(card);
+  playerOf(state, playerId).discard.push(card);
   events.push({ type: "acquired", player: playerId, card });
+  if (to === "deck") moveToDeck(state, playerId, card, events);
 }
 
 /** Moves a card from the player's discard pile to the top of the deck. */
@@ -88,10 +92,12 @@ export function moveToDeck(
   state: GameState,
   playerId: PlayerId,
   card: CardId,
+  events: GameEvent[],
 ): void {
   const { deck, discard } = playerOf(state, playerId);
   if (!removeFrom(discard, card)) throw new Error(`Not discarded: ${card}`);
   deck.unshift(card);
+  events.push({ type: "movedToDeck", player: playerId, card });
 }
 
 /** Moves cards from the player's hand to the discard pile. */
