@@ -1,8 +1,14 @@
-import { render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { screen } from "@testing-library/react";
+import { expect, test } from "vitest";
 import { defOf } from "../../src/engine";
-import { Board } from "../../src/ui/Board";
 import { demoBoards } from "../../src/ui/demoBoards";
+import { clickable, showView } from "./helpers";
+
+function boardNamed(name: string) {
+  const view = demoBoards.get(name);
+  if (!view) throw new Error(`No board named ${name}`);
+  return view;
+}
 
 test("there is a board for each situation to look at", () => {
   expect([...demoBoards.keys()]).toEqual([
@@ -10,15 +16,43 @@ test("there is a board for each situation to look at", () => {
     "middle",
     "endTurn",
     "crowded",
+    "scrapChoice",
+    "destroyChoice",
+    "optionChoice",
+    "forcedDiscard",
+    "menu",
   ]);
 });
 
-test.each([...demoBoards])("%s offers all its legal cards", (_, view) => {
-  const handlers = { act: vi.fn(), undo: vi.fn(), redo: vi.fn() };
-  render(<Board view={view} handlers={handlers} busy={false} />);
-  const cards = view.game.legal.flatMap((a) => ("card" in a ? [a.card] : []));
-  // One button per card, and the main button.
-  expect(screen.getAllByRole("button")).toHaveLength(new Set(cards).size + 1);
+test.each(["start", "middle", "endTurn", "crowded"])(
+  "%s offers all its legal cards",
+  (name) => {
+    const view = boardNamed(name);
+    showView(view);
+    const cards = view.game.legal.flatMap((a) => ("card" in a ? [a.card] : []));
+    // One button per card, and the main button.
+    expect(clickable()).toHaveLength(new Set(cards).size + 1);
+  },
+);
+
+test.each([
+  ["scrapChoice", "Scrap a card from your hand or discard pile"],
+  ["destroyChoice", "Destroy target base"],
+  ["optionChoice", "Choose one"],
+  ["forcedDiscard", "Discard 2 cards"],
+])("%s asks: %s", (name, question) => {
+  showView(boardNamed(name));
+  expect(screen.getByText(question)).toBeTruthy();
+});
+
+test("the menu board has a log of two turns, a scrap heap and a discard to come", () => {
+  const { log, game } = boardNamed("menu");
+  expect(new Set(log.map((entry) => entry.turn)).size).toBeGreaterThanOrEqual(
+    2,
+  );
+  expect(game.scrapHeap).not.toEqual([]);
+  expect(game.players.some((p) => p.pendingDiscards > 0)).toBe(true);
+  expect(game.choice).toBeNull();
 });
 
 test("the crowded board has 10 cards in hand, 12 played and 6 bases a side", () => {

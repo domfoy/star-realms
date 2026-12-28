@@ -1,8 +1,18 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { vi } from "vitest";
 import type { Action, GameState, PlayerId } from "../../src/engine";
-import { createMatch, viewMatch } from "../../src/match/match";
+import {
+  act as actOn,
+  createMatch,
+  redo,
+  undo,
+  viewMatch,
+  type MatchResult,
+  type MatchState,
+  type MatchView,
+} from "../../src/match/match";
 import { Board } from "../../src/ui/Board";
 import { setupOf } from "../match/helpers";
 
@@ -11,11 +21,73 @@ export function showBoard(
   state: GameState,
   { you = "0", busy = false }: { you?: PlayerId; busy?: boolean } = {},
 ) {
-  const view = viewMatch({ ...createMatch(setupOf()), state }, you);
+  return showView(viewMatch(matchOf(state), you), { busy });
+}
+
+/** The same for a view, which only changes when the test calls `update`. */
+export function showView(view: MatchView, { busy = false } = {}) {
   const act = vi.fn<[Action], void>();
   const handlers = { act, undo: vi.fn(), redo: vi.fn() };
-  render(<Board view={view} handlers={handlers} busy={busy} />);
-  return { act, view, user: userEvent.setup() };
+  const onNewGame = vi.fn();
+  const board = (shown: MatchView, isBusy: boolean) => (
+    <Board
+      view={shown}
+      handlers={handlers}
+      busy={isBusy}
+      onNewGame={onNewGame}
+    />
+  );
+  const { rerender } = render(board(view, busy));
+  const update = (next: MatchView, isBusy = busy) =>
+    rerender(board(next, isBusy));
+  return { ...handlers, onNewGame, view, update, user: userEvent.setup() };
+}
+
+/** A match whose current position is `state`. */
+export function matchOf(state: GameState): MatchState {
+  return { ...createMatch(setupOf()), state };
+}
+
+/** Ann's board on a real match: what she clicks happens. */
+export function playBoard(start: MatchState) {
+  const sent = vi.fn<[Action | "undo" | "redo"], void>();
+  function Table() {
+    const [match, setMatch] = useState(start);
+    const apply = (name: Action | "undo" | "redo", result: MatchResult) => {
+      sent(name);
+      if (!result.ok) throw new Error(result.reason);
+      setMatch(result.match);
+    };
+    return (
+      <Board
+        view={viewMatch(match, "0")}
+        handlers={{
+          act: (action) => apply(action, actOn(match, "0", action)),
+          undo: () => apply("undo", undo(match, "0")),
+          redo: () => apply("redo", redo(match, "0")),
+        }}
+        busy={false}
+        onNewGame={vi.fn()}
+      />
+    );
+  }
+  render(<Table />);
+  return { sent, user: userEvent.setup() };
+}
+
+/** The buttons that are always there: menu, undo, redo and discard piles. */
+const ALWAYS_THERE = /^(Menu|Undo|Redo|.*, show all)$/;
+
+/** Everything else that can be clicked. */
+export function clickable(): HTMLElement[] {
+  return screen
+    .queryAllByRole("button")
+    .filter((button) => !ALWAYS_THERE.test(nameOf(button)));
+}
+
+/** What a button says, or its label. */
+export function nameOf(element: HTMLElement): string {
+  return element.getAttribute("aria-label") ?? element.textContent ?? "";
 }
 
 /** The labelled part of the board, such as "Your hand". */

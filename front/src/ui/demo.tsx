@@ -15,7 +15,12 @@ const root = document.getElementById("root");
 if (!root) throw new Error("No #root in demo.html");
 createRoot(root).render(
   view ? (
-    <Board view={view} handlers={handlers} busy={false} />
+    <Board
+      view={view}
+      handlers={handlers}
+      busy={false}
+      onNewGame={() => console.log("new game")}
+    />
   ) : (
     <ul>
       {[...demoBoards.keys()].map((board) => (

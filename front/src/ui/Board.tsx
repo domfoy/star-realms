@@ -1,18 +1,28 @@
+import { useEffect, useState, type MouseEvent } from "react";
 import {
   defOf,
   type Action,
   type CardId,
   type InPlayCard,
   type MainButton,
+  type PlayerId,
   type PlayerView,
 } from "../engine";
 import type { MatchView } from "../match/match";
 import { CardFace } from "./CardFace";
 import { CardInPlay } from "./CardInPlay";
+import { useCardZoom } from "./CardZoom";
+import { ChoicePanel } from "./ChoicePanel";
+import { namesOf } from "./describe";
 import { Amount } from "./icons";
+import { Labels } from "./Labels";
+import { Menu, PileWindow } from "./Menu";
 import { offerFor } from "./offers";
+import { OptionChoice } from "./OptionChoice";
 import { HiddenHand, Pile } from "./Pile";
 import { PlayerPanel } from "./PlayerPanel";
+import { usePicking } from "./usePicking";
+import { useSendOnce } from "./useSendOnce";
 import "./Board.css";
 
 export interface BoardHandlers {
@@ -40,24 +50,57 @@ export function Board(props: {
   view: MatchView;
   handlers: BoardHandlers;
   busy: boolean;
+  onNewGame(): void;
 }) {
-  const { view, handlers, busy } = props;
-  const game = busy ? { ...view.game, legal: [], mainButton: null } : view.game;
-  const { legal, players } = game;
-  const nameOf = (player: PlayerView) =>
-    view.setup.seats[players.indexOf(player)]?.name ?? "";
+  const { handlers, busy } = props;
+  const view = busy ? watching(props.view) : props.view;
+  const { game, canUndo, canRedo } = view;
+  const { legal, players, choice } = game;
+  const names = namesOf(view);
+  const nameOf = (player: PlayerView) => names[player.id] ?? "";
   const you = players.find((p) => p.id === game.you);
   const opponents = players.filter((p) => p.id !== game.you);
   const active = players.find((p) => p.id === game.active);
 
+  const [open, setOpen] = useState<"menu" | PlayerId | null>(null);
+  const opened = players.find((p) => p.id === open);
+  const position = JSON.stringify([game, view.log.length]);
+  const { send, dropSecondClick } = useSendOnce(position);
+  const picking = usePicking(choice, position);
+  const { handlers: zoomHandlers, endsLongPress, zoom } = useCardZoom();
+  const act = (action: Action) => send(() => handlers.act(action));
+  const undo = () => send(handlers.undo);
+  const redo = () => send(handlers.redo);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      if (event.key.toLowerCase() !== "z" || open !== null) return;
+      event.preventDefault();
+      if (event.shiftKey ? canRedo : canUndo) (event.shiftKey ? redo : undo)();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
+  const onClickCapture = (event: MouseEvent) => {
+    if (endsLongPress()) event.stopPropagation();
+    else dropSecondClick(event);
+  };
+
   /** A card outside play: a click can only do one thing. */
   const offered = (card: CardId) => {
     const { click, glow } = offerFor(game, card);
-    return { glow, onClick: click ? () => handlers.act(click) : undefined };
+    return (
+      picking.propsFor(card) ?? {
+        glow,
+        onClick: click ? () => act(click) : undefined,
+      }
+    );
   };
 
   const cardInPlay = (card: InPlayCard) => (
-    <CardInPlay key={card.id} card={card} game={game} act={handlers.act} />
+    <CardInPlay key={card.id} {...{ card, game, picking, act }} />
   );
 
   const piles = (player: PlayerView, owner: string) => {
@@ -68,6 +111,7 @@ export function Board(props: {
           name={`${owner} discard pile`}
           count={player.discard.length}
           top={top === undefined ? undefined : { card: top, size: "small" }}
+          onOpen={() => setOpen(player.id)}
         />
         <Pile name={`${owner} deck`} count={player.deckCount} />
       </>
@@ -92,7 +136,14 @@ export function Board(props: {
   const explorer = game.explorer;
 
   return (
-    <main className="board">
+    <main className="board" {...zoomHandlers} onClickCapture={onClickCapture}>
+      <button
+        type="button"
+        className="button board__menu"
+        onClick={() => setOpen("menu")}
+      >
+        Menu
+      </button>
       <div className="board__top">
         {opponents.map((opponent) => (
           <div key={opponent.id} className="board__opponent">
@@ -118,9 +169,8 @@ export function Board(props: {
           top={
             explorer === null
               ? undefined
-              : { card: explorer, size: "medium", glow: offered(explorer).glow }
+              : { card: explorer, size: "medium", ...offered(explorer) }
           }
-          onClickTop={explorer === null ? undefined : offered(explorer).onClick}
         />
         <section className="board__row" aria-label="Trade row">
           {game.tradeRow.map((card, slot) =>
@@ -176,14 +226,75 @@ export function Board(props: {
           <button
             type="button"
             className={`main-button main-button--${game.mainButton}`}
-            onClick={() => handlers.act(mainAction)}
+            onClick={() => act(mainAction)}
           >
             {mainButton.label}
           </button>
         )}
       </div>
+      <div className="board__undo">
+        <button
+          type="button"
+          className="button"
+          disabled={!canUndo}
+          onClick={undo}
+        >
+          Undo
+        </button>
+        <button
+          type="button"
+          className="button"
+          disabled={!canRedo}
+          onClick={redo}
+        >
+          Redo
+        </button>
+      </div>
+
+      {choice?.kind === "option" && (
+        <OptionChoice key={position} {...{ choice, game, act }} />
+      )}
+      {choice && choice.kind !== "option" && (
+        <ChoicePanel
+          key={position}
+          {...{ choice, game, names, picking, act }}
+        />
+      )}
+      <Labels view={view} />
+      {open === "menu" && (
+        <Menu
+          view={view}
+          onClose={() => setOpen(null)}
+          onEndTurn={() => {
+            setOpen(null);
+            act({ type: "endTurn" });
+          }}
+          onNewGame={() => {
+            setOpen(null);
+            send(props.onNewGame);
+          }}
+        />
+      )}
+      {opened && (
+        <PileWindow
+          title={`${opened === you ? "Your" : `${nameOf(opened)}'s`} discard pile`}
+          cards={opened.discard}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {zoom}
     </main>
   );
+}
+
+/** The same view for someone who can only look. */
+function watching(view: MatchView): MatchView {
+  return {
+    ...view,
+    game: { ...view.game, legal: [], mainButton: null, choice: null },
+    canUndo: false,
+    canRedo: false,
+  };
 }
 
 function Pools({ player }: { player: PlayerView }) {

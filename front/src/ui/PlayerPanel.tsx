@@ -1,4 +1,5 @@
 import type { PlayerView } from "../engine";
+import { cardCount } from "./describe";
 import { Amount, Glyph } from "./icons";
 
 /** A player's name and authority. It never sends an attack by itself. */
@@ -32,6 +33,16 @@ export function PlayerPanel(props: {
         />
       </span>
       {active && <span className="panel__turn">Playing</span>}
+      {player.pendingDiscards > 0 && (
+        <span
+          className="panel__discards"
+          role="img"
+          aria-label={`Must discard ${cardCount(player.pendingDiscards)}`}
+        >
+          <Glyph kind="discard" />
+          {player.pendingDiscards}
+        </span>
+      )}
       {attackable && (
         <span className="panel__badge">
           <Glyph kind="target" />

@@ -1,7 +1,8 @@
 import { screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { act, find, game, player } from "../engine/helpers";
-import { area, names, showBoard } from "./helpers";
+import { viewMatch } from "../../src/match/match";
+import { area, clickable, matchOf, names, showBoard } from "./helpers";
 
 test("shows every part of the table", () => {
   const state = game({
@@ -74,18 +75,25 @@ test("clicking a card in hand plays it", async () => {
   expect(act.mock.calls).toEqual([[{ type: "playCard", card: "viper#1" }]]);
 });
 
-test("clicking an affordable card acquires it", async () => {
-  const { act, user } = showBoard(
-    game({ tradeRow: ["tradeBot", "freighter"], trade: 2 }),
-  );
+test("only affordable cards of the trade row can be clicked", () => {
+  showBoard(game({ tradeRow: ["tradeBot", "freighter"], trade: 2 }));
   expect(names("button", area("Trade row"))).toEqual([
     "Trade Bot, Machine Cult ship, cost 1, can be picked",
   ]);
-  await user.click(screen.getByRole("button", { name: /^Trade Bot/ }));
-  await user.click(screen.getByRole("button", { name: /^Explorer/ }));
+});
+
+test.each([
+  ["Trade Bot", /^tradeBot#/],
+  ["Explorer", /^explorer#/],
+])("clicking an affordable %s acquires it", async (name, id) => {
+  const { act, user } = showBoard(
+    game({ tradeRow: ["tradeBot", "freighter"], trade: 2 }),
+  );
+  await user.click(
+    screen.getByRole("button", { name: new RegExp(`^${name}, `) }),
+  );
   expect(act.mock.calls).toEqual([
-    [{ type: "acquire", card: "tradeBot#1" }],
-    [{ type: "acquire", card: expect.stringMatching(/^explorer#/) }],
+    [{ type: "acquire", card: expect.stringMatching(id) }],
   ]);
 });
 
@@ -104,11 +112,14 @@ test("clicking an enemy base that can be destroyed attacks it", async () => {
   ]);
 });
 
-test("the opponent's panel glows when it can be attacked, and is no button", () => {
-  showBoard(game({ combat: 3 }));
+test("the opponent's panel glows when it can be attacked, and sends nothing", async () => {
+  const { act, user } = showBoard(game({ combat: 3 }));
   const name = "Bob: 50 authority, can be attacked";
-  expect(screen.getByRole("group", { name })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /Bob/ })).toBeNull();
+  const panel = screen.getByRole("group", { name });
+  await user.click(panel);
+  await user.click(within(panel).getByText("Bob"));
+  await user.click(within(panel).getByRole("img", { name: "50 authority" }));
+  expect(act).not.toHaveBeenCalled();
 });
 
 test("an outpost keeps the opponent's panel from glowing", () => {
@@ -181,6 +192,30 @@ test("a lone scrap ability also asks through the menu", async () => {
   ]);
 });
 
+test("the menu survives a new view with the same actions, not other ones", async () => {
+  const state = game({ hand: ["scout"], bases: ["tradingPost"] });
+  const { user, update } = showBoard(state);
+  await user.click(screen.getByRole("button", { name: /^Trading Post/ }));
+  update(viewMatch(matchOf(structuredClone(state)), "0"));
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  const next = act(state, { type: "playCard", card: "scout#1" });
+  update(viewMatch(matchOf(next), "0"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("the menu keeps the keyboard inside", async () => {
+  const { user } = showBoard(game({ bases: ["tradingPost"] }));
+  await user.click(screen.getByRole("button", { name: /^Trading Post/ }));
+  const [first, last] = within(screen.getByRole("dialog")).getAllByRole(
+    "button",
+  );
+  expect(document.activeElement).toBe(first);
+  await user.tab({ shift: true });
+  expect(document.activeElement).toBe(last);
+  await user.tab();
+  expect(document.activeElement).toBe(first);
+});
+
 test("Stealth Needle shows and offers what it copied", async () => {
   const state = act(
     game({ hand: ["ram", "stealthNeedle"] }),
@@ -230,18 +265,20 @@ test("unused scrap abilities glow when the button says End turn", () => {
   ]);
 });
 
-test("nothing can be clicked while a choice is pending", () => {
-  const start = game({ hand: ["tradeBot", "scout"], bases: ["blobWheel"] });
-  const state = act(start, { type: "playCard", card: "tradeBot#1" });
+test("no card can be played while an either/or choice is pending", () => {
+  const start = game({ hand: ["patrolMech", "scout"], bases: ["blobWheel"] });
+  const state = act(start, { type: "playCard", card: "patrolMech#1" });
   expect(state.choice).not.toBeNull();
   showBoard(state);
-  expect(screen.queryAllByRole("button")).toEqual([]);
+  expect(
+    clickable().map((button) => button.getAttribute("aria-label")),
+  ).toEqual(["Patrol Mech: Add 3 Trade.", "Patrol Mech: Add 5 Combat."]);
   expect(document.body.innerHTML).not.toContain("can be");
 });
 
 test("nothing can be clicked while the computer plays", () => {
   showBoard(game({ hand: ["scout"], trade: 9, combat: 9 }), { busy: true });
-  expect(screen.queryAllByRole("button")).toEqual([]);
+  expect(clickable()).toEqual([]);
   expect(document.body.innerHTML).not.toContain("can be");
 });
 
@@ -253,5 +290,5 @@ test("during the opponent's turn, shows the cards and pools they use", () => {
   expect(names("img")).toContain("2 trade to spend");
   expect(names("group")).toContain("Bob: 54 authority");
   expect(area("Your hand").getByLabelText(/^Viper/)).toBeTruthy();
-  expect(screen.queryAllByRole("button")).toEqual([]);
+  expect(clickable()).toEqual([]);
 });

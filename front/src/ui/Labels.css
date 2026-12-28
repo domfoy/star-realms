@@ -1,0 +1,48 @@
+.labels {
+  position: fixed;
+  z-index: 15;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.label {
+  position: absolute;
+  padding: 0.05em 0.45em;
+  border-radius: 0.4em;
+  background: #05070f;
+  box-shadow: 0 0 0 0.12em currentColor;
+  font-size: max(calc(1.7 * var(--u)), 13px);
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+.label--trade {
+  color: #ffd23f;
+}
+
+.label--combat {
+  color: #ff8a7e;
+}
+
+.label--authority {
+  color: #6fe59b;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .label {
+    animation: label-fade 850ms ease-in forwards;
+  }
+
+  @keyframes label-fade {
+    60% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+}

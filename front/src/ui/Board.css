@@ -34,6 +34,69 @@
   font-family: system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   font-size: calc(1.15 * var(--u));
   user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  color-scheme: dark; /* scroll bars */
+}
+
+.board h2,
+.board h3,
+.board p {
+  margin: 0;
+}
+
+.button {
+  box-sizing: border-box;
+  min-height: max(calc(3.6 * var(--u)), 34px);
+  padding: 0 calc(1.4 * var(--u));
+  border: calc(0.15 * var(--u)) solid #8c9ac0;
+  border-radius: calc(0.6 * var(--u));
+  background: #1c2848;
+  color: #f3f6ff;
+  cursor: pointer;
+  font: inherit;
+  font-size: max(calc(1.4 * var(--u)), 13px);
+  font-weight: 700;
+}
+
+.button--main {
+  border-color: #fff;
+  background: #1f4fb8;
+}
+
+.button:hover:enabled {
+  filter: brightness(1.25);
+}
+
+.button:disabled {
+  border-color: #3a4256;
+  background: #121a30;
+  color: #7f8aa8;
+  cursor: default;
+}
+
+/* Undo and the menu stay within reach over a choice. */
+.board__menu {
+  position: absolute;
+  z-index: 11;
+  top: calc(0.9 * var(--u));
+  left: calc(0.9 * var(--u));
+  width: calc(8.6 * var(--u));
+  padding: 0;
+}
+
+.board__undo {
+  z-index: 11;
+  grid-area: bases;
+  align-self: end;
+  display: flex;
+  gap: calc(0.7 * var(--u));
+  width: calc(16.5 * var(--u));
+}
+
+.board__undo .button {
+  flex: 1;
+  padding: 0;
 }
 
 /* A line of cards that overlap as soon as they lack room: each slot shrinks,
@@ -70,7 +133,7 @@
   pointer-events: none;
 }
 
-/* Top line. The free space on the left belongs to the menu button. */
+/* Top line, to the right of the menu button. */
 .board__top {
   grid-area: top;
   display: flex;
@@ -155,6 +218,21 @@
   height: calc(7 * var(--u));
   border: calc(0.15 * var(--u)) dashed #5d6a8c;
   border-radius: calc(0.5 * var(--u));
+}
+
+/* Over the whole card, to list the pile. */
+.pile__open {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: calc(0.5 * var(--u));
+  background: none;
+  cursor: pointer;
+}
+
+.pile__open:hover {
+  background: rgb(255 255 255 / 12%);
 }
 
 .pile__count {
@@ -273,14 +351,32 @@
   font-size: calc(1.4 * var(--u));
 }
 
-/* Your side. The free space under the bases belongs to undo and redo. */
+/* Cards still to discard, at the start of the player's next turn. */
+.panel__discards {
+  position: absolute;
+  right: calc(6.7 * var(--u)); /* under the name, beside the authority */
+  bottom: calc(1 * var(--u));
+  display: flex;
+  gap: calc(0.2 * var(--u));
+  align-items: center;
+  padding: calc(0.2 * var(--u)) calc(0.5 * var(--u));
+  border: calc(0.12 * var(--u)) solid #10141f;
+  border-radius: calc(0.5 * var(--u));
+  background: #f3f6ff;
+  color: #10141f;
+  font-size: calc(1.6 * var(--u));
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+/* Your side. Undo and redo are under the bases. */
 .board__bases {
   grid-area: bases;
   display: flex;
   flex-direction: column;
   gap: calc(0.5 * var(--u));
   min-height: 0;
-  padding-bottom: calc(4 * var(--u));
+  padding-bottom: calc(5 * var(--u));
 }
 
 .board__middle {
@@ -351,9 +447,29 @@
 }
 
 .main-button:focus-visible,
+.button:focus-visible,
+.pile__open:focus-visible,
 .ability-menu button:focus-visible {
   outline: calc(0.25 * var(--u)) solid #ffe45c;
   outline-offset: calc(0.1 * var(--u));
+}
+
+/* Cards rise into their place, and lift when selected. */
+@media (prefers-reduced-motion: no-preference) {
+  .slot,
+  .slot > .card {
+    transition: transform 150ms ease-out;
+  }
+
+  @starting-style {
+    .slot {
+      transform: translateY(calc(2 * var(--u)));
+    }
+  }
+}
+
+.board__hand .card--selected {
+  transform: translateY(calc(-0.8 * var(--u)));
 }
 
 /* Menu of a card's abilities, above the card */

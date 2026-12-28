@@ -1,0 +1,16 @@
+/* Large enough to read on a phone held sideways, 390px high. */
+.card-zoom {
+  --card-zoom: max(calc(25 * var(--u)), min(230px, 62vh));
+  position: fixed;
+  z-index: 30;
+  top: 50%;
+  margin: 0 calc(1.2 * var(--u));
+  border-radius: calc(var(--card-zoom) * 0.05);
+  box-shadow: 0 0 calc(4 * var(--u)) calc(1.5 * var(--u)) #000;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.board .card-zoom .card {
+  --card-w: var(--card-zoom);
+}

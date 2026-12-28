@@ -288,6 +288,26 @@
   font-size: 1.4em;
 }
 
+.ability__count {
+  font-weight: 700;
+}
+
+/* One option of an either/or: only its effects, as large as can be. */
+.card--only .card__text {
+  flex: 0 0 40%;
+  justify-content: center;
+  border-top: 0.15em solid var(--faction);
+  font-size: 1.5em;
+}
+
+.card--only .card__type {
+  font-size: 0.75em;
+}
+
+.card--only .ability--primary .icon {
+  font-size: 3em;
+}
+
 .card__or {
   padding: 0 0.2em;
 }
@@ -312,7 +332,9 @@
 }
 
 .card--selected {
-  box-shadow: 0 0 0 0.3em #fff;
+  box-shadow:
+    0 0 0 0.3em #fff,
+    0 0 1em 0.7em #2fbf6b;
 }
 
 .card--dimmed {
@@ -348,6 +370,12 @@ button.card:focus-visible {
 
 .card__badge .icon {
   font-size: 1.3em;
+}
+
+/* The icons of the last row start on the left. */
+.card__badge--target {
+  right: -0.35em;
+  left: auto;
 }
 
 .card__badge--check {

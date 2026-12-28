@@ -8,18 +8,21 @@ import {
 import { AbilityMenu } from "./AbilityMenu";
 import { CardFace } from "./CardFace";
 import { offerFor } from "./offers";
+import type { Picking } from "./usePicking";
 
 /** A card on the table, with the menu that names its abilities if needed. */
 export function CardInPlay(props: {
   card: InPlayCard;
   game: GameView;
+  picking: Picking;
   act: (action: Action) => void;
 }) {
-  const { card, game, act } = props;
+  const { card, game, picking, act } = props;
   // The legal actions the menu was opened for: it closes once they change.
-  const [openFor, setOpenFor] = useState<Action[] | null>(null);
+  const [openFor, setOpenFor] = useState<string | null>(null);
   const { click, menu, glow } = offerFor(game, card.id);
-  const open = () => setOpenFor(game.legal);
+  const isOpen = openFor !== null && openFor === JSON.stringify(game.legal);
+  const open = () => setOpenFor(JSON.stringify(game.legal));
   const close = () => setOpenFor(null);
   const send = click && (() => act(click));
   return (
@@ -29,11 +32,12 @@ export function CardInPlay(props: {
         size="small"
         glow={glow}
         onClick={send ?? (menu.length > 0 ? open : undefined)}
+        {...picking.propsFor(card.id)}
       />
       {card.copyOf !== null && (
         <span className="slot__copy">Copies {cardDef(card.copyOf).name}</span>
       )}
-      {menu.length > 0 && openFor === game.legal && (
+      {menu.length > 0 && isOpen && (
         <AbilityMenu
           card={card}
           abilities={menu}

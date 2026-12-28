@@ -41,7 +41,7 @@ const MARKED: AbilityKind[] = ["ally", "scrap"];
 /**
  * A card, face up. Its size comes from the CSS variable `--card-w`, the length
  * of its short side. A base is wider than high; `sideways` turns it so that it
- * takes the space of a ship.
+ * takes the space of a ship. `only`: shows these effects instead of all.
  */
 export function CardFace(props: {
   card: CardId;
@@ -50,13 +50,17 @@ export function CardFace(props: {
   glow?: Glow;
   selected?: boolean;
   dimmed?: boolean;
+  only?: Effect[];
   onClick?: () => void;
 }) {
   const { card, size, sideways, glow = "none", selected, onClick } = props;
+  const { only } = props;
   const def = defOf(card);
   const small = size === "small";
   const textId = useId();
-  const name = `${def.name}, ${def.faction} ${kindOfCard(def)}, cost ${def.cost}${GLOW_NAMES[glow]}`;
+  const name = only
+    ? `${def.name}: ${effectText(only)}`
+    : `${def.name}, ${def.faction} ${kindOfCard(def)}, cost ${def.cost}${GLOW_NAMES[glow]}`;
   const className = [
     "card",
     `card--${size}`,
@@ -66,6 +70,7 @@ export function CardFace(props: {
     sideways && def.type === "base" && "card--sideways",
     selected && "card--selected",
     props.dimmed && "card--dimmed",
+    only && "card--only",
   ]
     .filter(Boolean)
     .join(" ");
@@ -102,16 +107,29 @@ export function CardFace(props: {
           {def.type === "base" && <Defense def={def} />}
         </span>
         <span className="card__text" id={textId}>
-          <Abilities def={def} small={small} />
+          {only ? (
+            <span className="ability ability--primary">
+              <Effects effects={only} small={false} />
+            </span>
+          ) : (
+            <Abilities def={def} small={small} />
+          )}
         </span>
       </span>
       <Badge glow={glow} selected={selected} />
     </>
   );
 
+  // Large cards are already as readable as can be: no zoom.
+  const zoomable = size === "large" ? undefined : card;
   if (!onClick)
     return (
-      <span className={className} role="group" aria-label={name}>
+      <span
+        className={className}
+        role="group"
+        aria-label={name}
+        data-card={zoomable}
+      >
         {content}
       </span>
     );
@@ -122,6 +140,7 @@ export function CardFace(props: {
       aria-label={name}
       aria-describedby={textId}
       aria-pressed={selected}
+      data-card={zoomable}
       onClick={onClick}
     >
       {content}
@@ -224,7 +243,19 @@ function EffectFace({ effect, small }: { effect: Effect; small: boolean }) {
       </Fragment>
     ));
   const text = effectText([effect]);
-  if (small) return <Glyph kind={glyphOf(effect)} label={text} />;
+  if (small) {
+    const { kind, count = 1 } = glyphOf(effect);
+    return (
+      <>
+        <Glyph kind={kind} label={text} />
+        {count > 1 && (
+          <span className="ability__count" aria-hidden="true">
+            ×{count}
+          </span>
+        )}
+      </>
+    );
+  }
   return <span className="card__sentence">{text}</span>;
 }
 
@@ -238,20 +269,22 @@ function Option(props: { effects: Effect[]; first: boolean; small: boolean }) {
   });
 }
 
-/** The icon that stands for an effect without room for its text. */
-function glyphOf(effect: Effect): GlyphKind {
+/** The icon that stands for an effect without room for its text, and how many cards it is about. */
+function glyphOf(effect: Effect): { kind: GlyphKind; count?: number } {
   switch (effect.kind) {
     case "draw":
-    case "drawPerBlobPlayed":
+      return { kind: "draw", count: effect.amount };
     case "discardThenDraw":
-      return "draw";
+      return { kind: "draw", count: effect.max };
+    case "drawPerBlobPlayed":
+      return { kind: "draw" };
     case "opponentDiscards":
-      return "discard";
+      return { kind: "discard" };
     case "scrapCards":
-      return "scrap";
+      return { kind: "scrap", count: effect.max };
     case "destroyBase":
-      return "destroy";
+      return { kind: "destroy" };
     default:
-      return "more";
+      return { kind: "more" };
   }
 }

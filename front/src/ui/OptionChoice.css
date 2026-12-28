@@ -1,0 +1,36 @@
+.option-choice {
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(1.6 * var(--u));
+  align-items: center;
+  justify-content: center;
+  background: rgb(3 5 12 / 88%);
+}
+
+.option-choice:focus {
+  outline: none;
+}
+
+.option-choice h2 {
+  font-size: calc(2.8 * var(--u));
+  line-height: 1.1;
+}
+
+.option-choice__options {
+  display: flex;
+  gap: calc(4 * var(--u));
+  justify-content: center;
+}
+
+.option-choice .card {
+  --card-w: calc(24 * var(--u));
+}
+
+.option-choice .card:hover {
+  box-shadow:
+    0 0 0 0.16em #fffbe0,
+    0 0 0.7em 0.35em #ffe45c;
+}

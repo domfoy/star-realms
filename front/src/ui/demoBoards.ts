@@ -9,7 +9,19 @@ import {
   type PlayerId,
   type PlayerView,
 } from "../engine";
-import type { MatchView } from "../match/match";
+import {
+  act,
+  createMatch,
+  viewMatch,
+  type MatchState,
+  type MatchView,
+  type Seat,
+} from "../match/match";
+
+const SEATS: Seat[] = [
+  { name: "Player", kind: "human" },
+  { name: "Computer", kind: "computer" },
+];
 
 /** Copies of a card, numbered from `from`: "scout#1", "scout#2"... */
 function copies(defId: string, count: number, from = 1): CardId[] {
@@ -59,14 +71,7 @@ function board(
   game: Pick<GameView, "tradeRow" | "legal"> & { mainButton: MainButton },
 ): MatchView {
   return {
-    setup: {
-      id: "demo",
-      seats: [
-        { name: "Player", kind: "human" },
-        { name: "Computer", kind: "computer" },
-      ],
-      undo: "turn",
-    },
+    setup: { id: "demo", seats: SEATS, undo: "turn" },
     game: {
       you: "0",
       active: "0",
@@ -267,10 +272,206 @@ function crowded(): MatchView {
   );
 }
 
+/** What a player has, by def id. The rest of their first deck is shuffled. */
+interface Side {
+  hand: string[];
+  deck?: string[]; // from the top
+  discard?: string[];
+  bases?: string[];
+}
+
+/** A real match, with these cards dealt instead of random ones. */
+function deal(
+  first: PlayerId,
+  sides: [Side, Side],
+  tradeRow: string[],
+): MatchState {
+  const match = createMatch({
+    id: "demo",
+    seed: 1,
+    seats: SEATS,
+    undo: "turn",
+  });
+  const state = structuredClone(match.state);
+  const market = [
+    ...state.tradeRow.filter((card) => card !== null),
+    ...state.tradeDeck,
+  ];
+  sides.forEach((side, seat) => {
+    const owner = state.players[seat];
+    if (!owner) return;
+    const own = [...owner.hand, ...owner.deck];
+    const take = (defIds: string[] = []): CardId[] =>
+      defIds.map((id) => takeFrom([own, market], id));
+    owner.hand = take(side.hand);
+    owner.discard = take(side.discard);
+    owner.inPlay = take(side.bases).map((id) =>
+      inPlay(
+        id,
+        needsDecision(defOf(id).primary) ? { primary: "available" } : {},
+      ),
+    );
+    owner.deck = [...take(side.deck), ...own];
+  });
+  state.tradeRow = tradeRow.map((id) => takeFrom([market], id));
+  state.tradeDeck = market;
+  state.turn.active = first;
+  return { ...match, state };
+}
+
+function takeFrom(piles: CardId[][], defId: string): CardId {
+  for (const pile of piles) {
+    const index = pile.findIndex((card) => defOf(card).id === defId);
+    const [card] = index < 0 ? [] : pile.splice(index, 1);
+    if (card !== undefined) return card;
+  }
+  throw new Error(`No ${defId} left for this demo`);
+}
+
+/** Plays an action for whoever must act. `card` finds a legal card by def id. */
+type Move = (card: (defId: string) => CardId) => Action;
+
+function played(start: MatchState, ...moves: Move[]): MatchView {
+  const end = moves.reduce((match, move) => {
+    const { choice, turn } = match.state;
+    const player = choice?.player ?? turn.active;
+    const { legal } = viewMatch(match, player).game;
+    const cards = legal.flatMap((action) => {
+      if ("card" in action) return [action.card];
+      return action.type === "pickCards" ? action.cards : [];
+    });
+    const result = act(
+      match,
+      player,
+      move((defId) => takeFrom([cards], defId)),
+    );
+    if (!result.ok) throw new Error(result.reason);
+    return result.match;
+  }, start);
+  return viewMatch(end, "0");
+}
+
+const playCard =
+  (defId: string): Move =>
+  (card) => ({ type: "playCard", card: card(defId) });
+const pick =
+  (...defIds: string[]): Move =>
+  (card) => ({ type: "pickCards", cards: defIds.map(card) });
+const buy =
+  (defId: string): Move =>
+  (card) => ({ type: "acquire", card: card(defId) });
+const playAll: Move = () => ({ type: "playAll" });
+const endOfTurn: Move = () => ({ type: "endTurn" });
+
+function scrapChoice(): MatchView {
+  const start = deal(
+    "0",
+    [
+      {
+        hand: ["tradeBot", "scout", "viper", "freighter", "battleStation"],
+        discard: [
+          ...["scout", "scout", "viper", "patrolMech"],
+          ...["recyclingStation", "surveyShip"],
+        ],
+      },
+      { hand: ["scout", "scout", "viper", "scout", "scout"] },
+    ],
+    ["warWorld", "corvette", "commandShip", "theHive", "missileBot"],
+  );
+  return played(start, playCard("tradeBot"));
+}
+
+function destroyChoice(): MatchView {
+  const start = deal(
+    "0",
+    [
+      {
+        hand: ["cutter", "commandShip", "scout"],
+        bases: ["battleStation"],
+        discard: ["battleMech"],
+      },
+      {
+        hand: ["scout", "scout", "viper", "scout", "scout"],
+        bases: ["theHive", "warWorld", "royalRedoubt"],
+        discard: ["scout"],
+      },
+    ],
+    ["cutter", "blobFighter", "imperialFighter", "corvette", "tradeBot"],
+  );
+  return played(start, playCard("cutter"), playCard("commandShip"));
+}
+
+function optionChoice(): MatchView {
+  const start = deal(
+    "0",
+    [
+      { hand: ["scout", "scout", "viper"], bases: ["tradingPost"] },
+      { hand: ["scout", "scout", "viper", "scout", "scout"] },
+    ],
+    ["spaceStation", "tradeBot", "ram", "battlecruiser", "patrolMech"],
+  );
+  return played(start, (card) => ({
+    type: "useAbility",
+    card: card("tradingPost"),
+    ability: "primary",
+  }));
+}
+
+function forcedDiscard(): MatchView {
+  const start = deal(
+    "1",
+    [
+      { hand: ["embassyYacht", "scout", "scout", "battleStation", "scout"] },
+      { hand: ["imperialFighter", "imperialFrigate", "scout"] },
+    ],
+    ["tradeBot", "stealthNeedle", "dreadnaught", "surveyShip", "cutter"],
+  );
+  return played(
+    start,
+    playCard("imperialFighter"),
+    playCard("imperialFrigate"),
+    endOfTurn,
+  );
+}
+
+function menu(): MatchView {
+  const start = deal(
+    "0",
+    [
+      {
+        hand: ["tradeBot", "cutter", "viper", "scout"],
+        deck: ["imperialFrigate", "missileBot", "scout", "viper", "scout"],
+      },
+      { hand: ["battlePod", "ram", "scout", "scout", "viper"] },
+    ],
+    ["blobWheel", "corvette", "freighter", "mechWorld", "blobFighter"],
+  );
+  return played(
+    start,
+    playAll,
+    pick("viper"),
+    buy("freighter"),
+    endOfTurn,
+    playAll,
+    pick("mechWorld"),
+    buy("corvette"),
+    () => ({ type: "attackPlayer", target: "0", amount: 10 }),
+    endOfTurn,
+    playCard("missileBot"),
+    pick("viper"),
+    playCard("imperialFrigate"),
+  );
+}
+
 /** Boards to look at during development, by name. */
 export const demoBoards: ReadonlyMap<string, MatchView> = new Map([
   ["start", start()],
   ["middle", middle()],
   ["endTurn", endTurn()],
   ["crowded", crowded()],
+  ["scrapChoice", scrapChoice()],
+  ["destroyChoice", destroyChoice()],
+  ["optionChoice", optionChoice()],
+  ["forcedDiscard", forcedDiscard()],
+  ["menu", menu()],
 ]);

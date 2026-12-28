@@ -1,0 +1,84 @@
+/* As wide as the space between the menu or undo buttons and the piles. At the
+   top it ends above the hand, at the bottom below the played cards. */
+.choice-panel {
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  display: grid;
+  gap: calc(0.9 * var(--u));
+  justify-items: center;
+  box-sizing: border-box;
+  width: calc(63 * var(--u));
+  padding: calc(1 * var(--u)) calc(1.2 * var(--u));
+  border: calc(0.15 * var(--u)) solid #8c9ac0;
+  border-width: calc(0.45 * var(--u)) calc(0.15 * var(--u));
+  border-radius: calc(0.9 * var(--u));
+  background: rgb(9 13 26 / 94%);
+  box-shadow: 0 0 calc(3 * var(--u)) calc(0.6 * var(--u)) #000;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.choice-panel:focus {
+  outline: none;
+}
+
+.choice-panel--top {
+  top: calc(0.9 * var(--u));
+}
+
+.choice-panel--bottom {
+  bottom: calc(0.9 * var(--u));
+}
+
+.choice-panel h2 {
+  font-size: calc(2.5 * var(--u));
+  line-height: 1.15;
+}
+
+.choice-panel__source {
+  color: #b9c3da;
+  font-size: max(calc(1.2 * var(--u)), 11px);
+}
+
+.choice-panel__cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(0.9 * var(--u));
+  justify-content: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  max-height: calc(20 * var(--u));
+  padding: calc(0.7 * var(--u));
+  overflow-y: auto;
+}
+
+.choice-panel__cards--medium .card {
+  --card-w: calc(9 * var(--u));
+}
+
+.choice-panel__cards--small .card {
+  --card-w: calc(5.6 * var(--u));
+}
+
+.choice-panel__buttons {
+  display: flex;
+  gap: calc(1 * var(--u));
+  justify-content: center;
+  max-width: 100%;
+}
+
+.choice-panel__buttons .button {
+  flex: none;
+  min-width: calc(9 * var(--u));
+}
+
+.choice-panel__buttons .choice-panel__move {
+  min-width: calc(5 * var(--u));
+}
+
+/* Long names of several cards take two lines. */
+.choice-panel__buttons .choice-panel__confirm {
+  flex: 0 1 auto;
+  min-width: calc(14 * var(--u));
+}

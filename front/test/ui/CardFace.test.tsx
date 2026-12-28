@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
-import type { CardDef, Effect } from "../../src/engine";
+import type { AbilityKind, CardDef, Effect } from "../../src/engine";
 import { CARD_DEFS } from "../../src/engine/cards";
 import { CardFace } from "../../src/ui/CardFace";
 import { effectText } from "../../src/ui/cardText";
@@ -37,6 +38,13 @@ function readable(element: Element): string {
     .join("");
 }
 
+const KINDS: AbilityKind[] = ["primary", "ally", "scrap"];
+
+/** What each ability's row must say, in lower case. */
+function partsOf(def: CardDef, kind: AbilityKind): string[] {
+  return def[kind].flatMap(expected).map((part) => part.toLowerCase());
+}
+
 test("there are 49 cards", () => {
   expect(CARD_DEFS).toHaveLength(49);
 });
@@ -52,10 +60,15 @@ test.each(CARD_DEFS.map((def) => ({ def, name: def.name })))(
     expect(inside.getByText(def.name)).toBeTruthy();
     expect(inside.getByText(`${def.faction} ${def.type}`)).toBeTruthy();
     expect(inside.getByRole("img", { name: `Cost ${def.cost}` })).toBeTruthy();
-    const text = readable(card).toLowerCase();
-    for (const effect of [...def.primary, ...def.ally, ...def.scrap])
-      for (const part of expected(effect))
-        expect(text).toContain(part.toLowerCase());
+    for (const kind of KINDS) {
+      const row = card.querySelector(`.ability--${kind}`);
+      const text = row ? readable(row).toLowerCase() : "";
+      const own = partsOf(def, kind);
+      for (const part of own) expect(text).toContain(part);
+      // An effect of another ability does not belong in this row.
+      for (const part of KINDS.flatMap((other) => partsOf(def, other)))
+        if (!own.includes(part)) expect(text).not.toContain(part);
+    }
     expect(inside.queryAllByRole("img", { name: "Ally" })).toHaveLength(
       def.ally.length > 0 ? 1 : 0,
     );
@@ -102,6 +115,33 @@ test("a small card names what its icons stand for", () => {
       "You may destroy target base.",
     ]),
   );
+});
+
+test.each([
+  ["corvette", "Draw a card.", ""],
+  ["commandShip", "Draw two cards.", "×2"],
+  ["tradeBot", "You may scrap a card in your hand or discard pile.", ""],
+  [
+    "brainWorld",
+    "Scrap up to two cards in your hand or discard pile. Draw a card for each card scrapped this way.",
+    "×2",
+  ],
+] satisfies [string, string, string][])(
+  "a small %s says how many cards: %s %s",
+  (card, label, count) => {
+    render(<CardFace card={`${card}#1`} size="small" />);
+    const icon = screen.getByRole("img", { name: label });
+    expect(icon.nextElementSibling?.textContent ?? "").toBe(count);
+  },
+);
+
+test("an attack mark is in another corner than the first icon", () => {
+  const { container } = render(
+    <CardFace card="warWorld#1" size="small" glow="attack" />,
+  );
+  expect(container.querySelector(".card__badge--target")).toBeTruthy();
+  const css = readFileSync("src/ui/CardFace.css", "utf8");
+  expect(css).toMatch(/\.card__badge--target \{[^}]*right: -[^}]*left: auto;/);
 });
 
 test.each([
