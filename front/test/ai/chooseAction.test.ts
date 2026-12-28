@@ -386,3 +386,77 @@ describe("scrap abilities that destroy a base", () => {
     expect(choose(state)).toEqual({ type: "endTurn" });
   });
 });
+
+/** Plays the computer's turn out, and returns who won. */
+function winnersAfterTurn(start: GameState): string[] | undefined {
+  let state = start;
+  while (!state.result && state.turn.number === start.turn.number)
+    state = act(state, choose(state));
+  return state.result?.winners;
+}
+
+describe("wins that take planning", () => {
+  test.each([[["explorer", "patrolMech"]], [["patrolMech", "explorer"]]])(
+    "with %j, it picks combat that a scrap completes",
+    (hand) => {
+      const state = game({ hand });
+      setAuthority(state, 1, 7);
+      expect(winnersAfterTurn(state)).toEqual(["0"]);
+    },
+  );
+
+  test("it picks combat that wins once a scrap removes the outpost", () => {
+    const state = game({
+      bases: ["portOfCall"],
+      hand: ["patrolMech"],
+      enemyBases: ["royalRedoubt"],
+    });
+    setAuthority(state, 1, 5);
+    expect(winnersAfterTurn(state)).toEqual(["0"]);
+  });
+
+  test.each([
+    [6, ["royalRedoubt", "defenseCenter"]],
+    // The outpost to scrap away is not the most expensive one.
+    [5, ["warWorld", "battleStation"]],
+  ])("with %i combat, it wins through %j", (combat, enemyBases) => {
+    const state = game({
+      bases: ["portOfCall"],
+      combat,
+      tradeRow: [],
+      enemyBases,
+    });
+    setAuthority(state, 1, 1);
+    expect(winnersAfterTurn(state)).toEqual(["0"]);
+  });
+
+  test("it gives up no more than the outpost needs", () => {
+    const state = playAll(
+      game({
+        hand: ["explorer"],
+        bases: ["battleStation"],
+        combat: 2,
+        tradeRow: [],
+        enemyBases: ["spaceStation"],
+      }),
+    );
+    state.turn.number = 11; // no Explorer to buy
+    expect(choose(state)).toEqual({
+      type: "useAbility",
+      card: find(state, "explorer"),
+      ability: "scrap",
+    });
+  });
+
+  test("it gives up no more than the win needs", () => {
+    const state = playAll(
+      game({ hand: ["explorer"], bases: ["battleStation"], combat: 2 }),
+    );
+    setAuthority(state, 1, 4);
+    expect(choose(state)).toEqual({
+      type: "useAbility",
+      card: find(state, "explorer"),
+      ability: "scrap",
+    });
+  });
+});
