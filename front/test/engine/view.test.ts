@@ -6,47 +6,16 @@ import {
   legalActions,
   viewFor,
 } from "../../src/engine";
-import type {
-  Action,
-  GameEvent,
-  GameState,
-  GameView,
-  PlayerId,
-} from "../../src/engine";
-import { nextRandom } from "../../src/engine/rng";
+import type { Action, GameView, PlayerId } from "../../src/engine";
 import { act, game, player } from "./helpers";
+import { randomLegal, replay, simulate } from "./simulate";
+import type { Step } from "./simulate";
 
-interface Step {
-  before: GameState;
-  action: Action;
-  after: GameState;
-  events: GameEvent[];
-}
-
-/** Plays random legal actions, the same ones for the same seed. */
-function randomGame(seed: number, steps: number): Step[] {
-  let state = createGame({ mode: "standard", playerIds: ["0", "1"] }, seed);
-  let rng = seed;
-  const history: Step[] = [];
-  while (history.length < steps && !state.result) {
-    const actor = viewFor(state, "0").waitingFor;
-    const legal = legalActions(state, actor);
-    // Turns last longer when ending them is rarely picked early.
-    const roll = nextRandom(rng);
-    rng = roll.rng;
-    const busy = legal.filter((a) => a.type !== "endTurn");
-    const options = busy.length > 0 && roll.value < 0.9 ? busy : legal;
-    const draw = nextRandom(rng);
-    rng = draw.rng;
-    const action = options[Math.floor(draw.value * options.length)];
-    if (!action) throw new Error("Nobody can act");
-    const result = applyAction(state, actor, action);
-    if (!result.ok) throw new Error(result.reason);
-    const { state: after, events } = result;
-    history.push({ before: state, action, after, events });
-    state = after;
-  }
-  return history;
+/** The steps of a game of random legal actions, the same ones for the same seed. */
+function randomGame(seed: number, turns: number): Step[] {
+  const choosers = { "0": randomLegal, "1": randomLegal };
+  const { actions } = simulate(seed, choosers, undefined, turns);
+  return replay(seed, actions);
 }
 
 function seat(view: GameView, id: PlayerId) {
@@ -250,7 +219,7 @@ test("legal answers cover options, confirmations and destinations", () => {
 
 test("every legal action is accepted, and the waiting player has none", () => {
   for (const seed of [1, 2, 3]) {
-    for (const { before } of randomGame(seed, 250)) {
+    for (const { before } of randomGame(seed, 25)) {
       for (const { id } of before.players) {
         const legal = legalActions(before, id);
         const { waitingFor } = viewFor(before, id);
@@ -263,13 +232,13 @@ test("every legal action is accepted, and the waiting player has none", () => {
 });
 
 test("Play all is over whenever no choice is pending", () => {
-  for (const { after } of randomGame(4, 400))
+  for (const { after } of randomGame(4, 40))
     if (!after.choice) expect(after.turn.playAll).toBeNull();
 });
 
 test("no event names a card that the other player cannot see", () => {
   for (const seed of [5, 6, 7]) {
-    for (const { before, after, events } of randomGame(seed, 400)) {
+    for (const { before, after, events } of randomGame(seed, 40)) {
       const shuffled = events.some((e) => e.type === "shuffled");
       for (const event of events) {
         if (event.type === "drew")

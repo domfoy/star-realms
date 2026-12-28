@@ -51,7 +51,9 @@ export function applyAction(
 
 /**
  * Runs the queue, the ally abilities it makes trigger, then the next step of
- * "Play all", until nothing is left to do or a choice is pending.
+ * "Play all", until nothing is left to do or a choice is pending. A card that
+ * leaves the hand while the queue runs must be filtered from `turn.playAll`
+ * before the next one is played.
  */
 function settle(state: GameState, events: GameEvent[]): void {
   forgetCardsGone(state);

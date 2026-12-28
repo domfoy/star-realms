@@ -110,7 +110,10 @@ function canBeOffered(player: PlayerState, card: InPlayCard): boolean {
   );
 }
 
-/** Whether an effect of a base's choice has cards to work on. */
+/**
+ * Whether an effect of a base's choice has cards to work on. A future base
+ * whose primary needs a target must be handled here.
+ */
 function wouldDoSomething(player: PlayerState, effect: Effect): boolean {
   if (effect.kind === "draw")
     return player.deck.length > 0 || player.discard.length > 0;
