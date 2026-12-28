@@ -19,11 +19,15 @@ type PickCardsChoice = Extract<Choice, { kind: "pickCards" }>;
 type OptionChoice = Extract<Choice, { kind: "option" }>;
 type Gain = "gainTrade" | "gainCombat" | "gainAuthority";
 
-/** A scrap ability that can be used now, and the combat it gives. */
-interface CombatScrap {
+/** A scrap ability that can be used now. */
+interface Scrap {
   action: Action;
-  combat: number;
+  card: CardId;
+  effects: Effect[]; // those of the copied card, for Stealth Needle
 }
+
+/** A scrap ability that gives combat, and how much. */
+type CombatScrap = Scrap & { combat: number };
 
 /**
  * The computer opponent: one of `view.legal`, decided from the view alone. The
@@ -153,12 +157,16 @@ function amountOf(effects: Effect[], gain: Gain): number {
 
 /** Finishes a player now, using scrap abilities and clearing outposts for it. */
 function winNow(view: GameView): Action | undefined {
-  const me = myself(view);
-  const scraps = combatScraps(view);
   for (const target of opponentsOf(view)) {
-    if (!canFinish(view, target, 0)) continue;
+    const total = combatThisTurn(view);
+    if (total < combatToFinish(target)) {
+      const opening = openingScrap(view, target, total);
+      if (opening) return opening;
+      continue;
+    }
+    if (myself(view).combat < combatToFinish(target))
+      return combatScraps(view)[0]?.action;
     const outposts = outpostsOf(target);
-    if (me.combat < combatToFinish(target)) return scraps[0]?.action;
     if (outposts.length > 0) return attackBase(view, outposts);
     return view.legal.find(
       (a) => a.type === "attackPlayer" && a.target === target.id,
@@ -168,20 +176,31 @@ function winNow(view: GameView): Action | undefined {
 }
 
 function canWin(view: GameView, extraCombat: number): boolean {
-  return opponentsOf(view).some((target) =>
-    canFinish(view, target, extraCombat),
+  const total = combatThisTurn(view) + extraCombat;
+  return opponentsOf(view).some(
+    (target) =>
+      total >= combatToFinish(target) ||
+      openingScrap(view, target, total) !== undefined,
   );
 }
 
-/** Whether all the combat there is to get this turn defeats the target. */
-function canFinish(
+/** All the combat there is to get this turn, scrap abilities included. */
+function combatThisTurn(view: GameView): number {
+  return myself(view).combat + combatOf(combatScraps(view));
+}
+
+/**
+ * The scrap ability that destroys the only outpost in the way, when `total`
+ * combat then defeats the target.
+ */
+function openingScrap(
   view: GameView,
   target: PlayerView,
-  extraCombat: number,
-): boolean {
-  const scrapped = combatScraps(view).reduce((sum, s) => sum + s.combat, 0);
-  const total = myself(view).combat + scrapped + extraCombat;
-  return total >= combatToFinish(target);
+  total: number,
+): Action | undefined {
+  if (outpostsOf(target).length !== 1 || total < target.authority)
+    return undefined;
+  return destroyScraps(view)[0]?.action;
 }
 
 /** The target's authority, after the outposts in the way. */
@@ -211,25 +230,44 @@ function cardsForSale(view: GameView): CardId[] {
 }
 
 /**
- * Outposts first: one that is affordable, or a scrap towards one that becomes
- * affordable with it. Then the other bases.
+ * Outposts first: one that is affordable, or a scrap ability that deals with
+ * one. Then the other bases.
  */
 function attackBases(view: GameView): Action | undefined {
   const enemies = opponentsOf(view);
   const outposts = enemies.flatMap(outpostsOf);
-  const attack = attackBase(view, outposts);
-  if (attack) return attack;
+  return (
+    attackBase(view, outposts) ??
+    scrapForOutpost(view, outposts) ??
+    attackBase(
+      view,
+      enemies.flatMap((enemy) => enemy.inPlay.map((c) => c.id)),
+    )
+  );
+}
+
+/**
+ * For outposts that the combat in hand cannot destroy: a scrap ability that
+ * destroys one, or those whose combat makes one affordable, whichever gives up
+ * the cheaper cards.
+ */
+function scrapForOutpost(
+  view: GameView,
+  outposts: CardId[],
+): Action | undefined {
+  if (outposts.length === 0) return undefined;
+  const cheapest = Math.min(...outposts.map((card) => defOf(card).defense));
+  const missing = cheapest - myself(view).combat;
   const scraps = combatScraps(view);
-  const reachable = scraps.reduce(
-    (sum, s) => sum + s.combat,
-    myself(view).combat,
+  const enough = scraps.findIndex(
+    (_, i) => combatOf(scraps.slice(0, i + 1)) >= missing,
   );
-  if (outposts.some((card) => defOf(card).defense <= reachable))
-    return scraps[0]?.action;
-  return attackBase(
-    view,
-    enemies.flatMap((enemy) => enemy.inPlay.map((c) => c.id)),
-  );
+  const forCombat = enough < 0 ? [] : scraps.slice(0, enough + 1);
+  const [destroy] = destroyScraps(view);
+  const cost = forCombat.reduce((sum, s) => sum + costOf(s.card), 0);
+  if (forCombat.length > 0 && (!destroy || cost <= costOf(destroy.card)))
+    return forCombat[0]?.action;
+  return destroy?.action;
 }
 
 /** Attacks the most expensive of these bases that can be attacked. */
@@ -254,17 +292,35 @@ function attackPlayer(view: GameView): Action | undefined {
   return undefined;
 }
 
+/** The scrap abilities that can be used now. */
+function scrapsOf(view: GameView): Scrap[] {
+  const { inPlay } = myself(view);
+  return view.legal.flatMap((action): Scrap[] => {
+    if (action.type !== "useAbility" || action.ability !== "scrap") return [];
+    const card = inPlay.find((c) => c.id === action.card);
+    return card
+      ? [{ action, card: card.id, effects: defInPlay(card).scrap }]
+      : [];
+  });
+}
+
 /** The scrap abilities that give combat, the biggest first. */
 function combatScraps(view: GameView): CombatScrap[] {
-  const { inPlay } = myself(view);
-  return view.legal
-    .flatMap((action): CombatScrap[] => {
-      if (action.type !== "useAbility" || action.ability !== "scrap") return [];
-      const card = inPlay.find((c) => c.id === action.card);
-      const combat = card ? amountOf(defInPlay(card).scrap, "gainCombat") : 0;
-      return combat > 0 ? [{ action, combat }] : [];
-    })
+  return scrapsOf(view)
+    .map((s) => ({ ...s, combat: amountOf(s.effects, "gainCombat") }))
+    .filter((s) => s.combat > 0)
     .sort((a, b) => b.combat - a.combat);
+}
+
+function combatOf(scraps: CombatScrap[]): number {
+  return scraps.reduce((sum, s) => sum + s.combat, 0);
+}
+
+/** The scrap abilities that destroy a base, the cheapest card first. */
+function destroyScraps(view: GameView): Scrap[] {
+  return scrapsOf(view)
+    .filter((s) => s.effects.some((e) => e.kind === "destroyBase"))
+    .sort((a, b) => costOf(a.card) - costOf(b.card));
 }
 
 /** A card in play has the abilities of the card it copies. */

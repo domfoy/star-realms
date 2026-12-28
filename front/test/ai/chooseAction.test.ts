@@ -298,3 +298,91 @@ describe("the end of the turn", () => {
     expect(choose(state)).toEqual({ type: "endTurn" });
   });
 });
+
+describe("scrap abilities that destroy a base", () => {
+  const scrapOf = (state: GameState, defId: string): Action => ({
+    type: "useAbility",
+    card: find(state, defId),
+    ability: "scrap",
+  });
+
+  test("it destroys an outpost it cannot afford", () => {
+    const state = game({
+      bases: ["portOfCall"],
+      tradeRow: [],
+      enemyBases: ["royalRedoubt"],
+    });
+    expect(choose(state)).toEqual(scrapOf(state, "portOfCall"));
+  });
+
+  test.each([
+    // Trading Post's 3 combat, with 1 in hand, reaches the defense of 4.
+    [["portOfCall", "tradingPost"], 1, "tradingPost", "tradingPost"],
+    // Barter World and Battle Station together cost more than Port of Call.
+    [
+      ["portOfCall", "barterWorld", "battleStation"],
+      0,
+      "royalRedoubt",
+      "portOfCall",
+    ],
+  ])(
+    "with %j and %i combat against %s, it scraps %s",
+    (bases, combat, outpost, scrapped) => {
+      let state = game({
+        bases,
+        combat,
+        tradeRow: [],
+        enemyBases: [outpost],
+      });
+      state.turn.number = 11; // no Explorer to buy
+      // The bases' own choices come first.
+      while (["playAll", "pickOption"].includes(choose(state).type))
+        state = act(state, choose(state));
+      expect(choose(state)).toEqual(scrapOf(state, scrapped));
+    },
+  );
+
+  test("it reads a copied card, and gives up the cheaper of the two", () => {
+    const asked = playAll(
+      game({
+        hand: ["battlecruiser", "stealthNeedle"],
+        tradeRow: [],
+        enemyBases: ["royalRedoubt"],
+      }),
+    );
+    const state = act(asked, picked(asked, "battlecruiser"));
+    player(state, "0").combat = 0;
+    expect(choose(state)).toEqual(scrapOf(state, "stealthNeedle"));
+  });
+
+  test("it opens the way to a win rather than pay for the outpost", () => {
+    const state = game({
+      bases: ["portOfCall"],
+      combat: 6,
+      tradeRow: [],
+      enemyBases: ["royalRedoubt"],
+    });
+    setAuthority(state, 1, 5);
+    expect(choose(state)).toEqual(scrapOf(state, "portOfCall"));
+  });
+
+  test("it then destroys the outpost", () => {
+    const state = game({
+      bases: ["portOfCall"],
+      tradeRow: [],
+      enemyBases: ["theHive", "royalRedoubt"],
+    });
+    const asked = act(state, scrapOf(state, "portOfCall"));
+    expect(choose(asked)).toEqual(picked(asked, "royalRedoubt"));
+  });
+
+  test("it keeps them when no enemy outpost is in play", () => {
+    const state = game({
+      bases: ["portOfCall"],
+      tradeRow: [],
+      enemyBases: ["theHive"],
+    });
+    setAuthority(state, 1, 5);
+    expect(choose(state)).toEqual({ type: "endTurn" });
+  });
+});
