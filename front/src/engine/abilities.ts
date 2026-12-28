@@ -165,3 +165,27 @@ export function playCard(
     runBasePrimary(state, playerId, inPlay);
   }
 }
+
+/**
+ * Makes Stealth Needle a copy of another ship in play until it leaves play. A
+ * copied Needle passes on the ship it copies. Returns the primary effects that
+ * the copy now has to resolve.
+ */
+export function copyShip(
+  state: GameState,
+  playerId: PlayerId,
+  needle: CardId,
+  original: CardId,
+): Effect[] {
+  const { inPlay } = playerOf(state, playerId);
+  const copy = inPlay.find((c) => c.id === needle);
+  const copied = inPlay.find((c) => c.id === original);
+  if (!copy || !copied) throw new Error(`Not in play: ${needle}, ${original}`);
+  const def = copied.copyOf === null ? defOf(original) : cardDef(copied.copyOf);
+  copy.copyOf = def.id;
+  copy.abilities = { ...freshAbilities(def), primary: "used" };
+  for (const played of state.turn.played)
+    if (played.card === needle) played.factions = factionsOf(copy);
+  // Card definitions share effect objects: the state must own its copy.
+  return structuredClone(def.primary);
+}

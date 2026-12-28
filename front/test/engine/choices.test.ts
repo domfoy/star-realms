@@ -6,7 +6,7 @@ import type {
   GameState,
   PlayerId,
 } from "../../src/engine/types";
-import { act, find, game, player } from "./helpers";
+import { act, allCards, find, game, player } from "./helpers";
 
 /** The reason `action` is refused for whoever must act, or for `actor`. */
 function refusal(
@@ -295,6 +295,37 @@ test("Later drops the whole ability, which starts over when used", () => {
   });
 });
 
+test("Later on one Blob Destroyer leaves the other one's choices alone", () => {
+  // Each is the other's Blob ally, so both abilities are queued together.
+  const s0 = game({
+    hand: ["blobDestroyer", "blobDestroyer"],
+    enemyBases: ["blobWheel", "theHive"],
+  });
+  const [first, second] = ["blobDestroyer#1", "blobDestroyer#2"];
+  const none: Action = { type: "pickCards", cards: [] };
+  const s1 = act(
+    s0,
+    { type: "playCard", card: "blobDestroyer#1" },
+    { type: "playCard", card: "blobDestroyer#2" },
+  );
+  expect(s1.choice).toMatchObject({ source: first, purpose: "destroyBase" });
+  const s2 = act(s1, { type: "postpone" });
+  expect(s2.choice).toMatchObject({ source: second, purpose: "destroyBase" });
+  const s3 = act(s2, none);
+  expect(s3.choice).toMatchObject({ source: second, purpose: "scrap" });
+  const s4 = act(s3, none);
+  expect(s4).toMatchObject({ choice: null, queue: [] });
+  const s5 = act(s4, {
+    type: "useAbility",
+    card: "blobDestroyer#1",
+    ability: "ally",
+  });
+  expect(s5.choice).toMatchObject({ source: first, purpose: "destroyBase" });
+  const s6 = act(s5, none);
+  expect(s6.choice).toMatchObject({ source: first, purpose: "scrap" });
+  expect(act(s6, none)).toMatchObject({ choice: null, queue: [] });
+});
+
 /** Mech World makes the ally abilities of both ships trigger at once. */
 function twoAllyChoices(): GameState {
   const s0 = game({
@@ -414,6 +445,43 @@ test("Machine Base draws, then scraps from the hand", () => {
     max: 1,
     postponable: false,
   });
+});
+
+test("Machine Base with nothing to draw or scrap is just used", () => {
+  const s0 = game({ bases: ["machineBase"] });
+  const s = act(s0, {
+    type: "useAbility",
+    card: find(s0, "machineBase"),
+    ability: "primary",
+  });
+  expect(s).toMatchObject({ choice: null, queue: [] });
+  expect(player(s, "0").inPlay[0]?.abilities.primary).toBe("used");
+});
+
+test("every card stays in exactly one zone through a scrap and a base destruction", () => {
+  const s0 = game({
+    hand: ["tradePod", "blobDestroyer", "missileBot", "viper"],
+    enemyBases: ["blobWheel"],
+    tradeRow: ["ram", "cutter"],
+  });
+  const cards = allCards(s0).sort();
+  const steps: [Action, string | null][] = [
+    [{ type: "playCard", card: "missileBot#1" }, "scrap"],
+    [{ type: "pickCards", cards: ["viper#1"] }, null],
+    [{ type: "playCard", card: "tradePod#1" }, null],
+    [{ type: "playCard", card: "blobDestroyer#1" }, "destroyBase"],
+    [{ type: "pickCards", cards: ["blobWheel#1"] }, "scrap"],
+    [{ type: "pickCards", cards: ["ram#1"] }, null],
+  ];
+  let s = s0;
+  for (const [action, purpose] of steps) {
+    s = act(s, action);
+    if (purpose === null) expect(s.choice).toBeNull();
+    else expect(s.choice).toMatchObject({ purpose });
+    expect(allCards(s).sort()).toEqual(cards);
+  }
+  expect(s.scrapHeap).toEqual(["viper#1", "ram#1"]);
+  expect(player(s, "1").discard).toEqual(["blobWheel#1"]);
 });
 
 test("Brain World draws one card per card scrapped", () => {

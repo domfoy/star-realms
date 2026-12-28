@@ -1,12 +1,7 @@
 import { abilityEffects, playCard, triggerAllies } from "./abilities";
-import { defOf } from "./cards";
-import {
-  ANSWER_FIRST,
-  answer,
-  queueAbility,
-  runQueue,
-  sideOf,
-} from "./effects";
+import { defOf, isShip } from "./cards";
+import { ANSWER_FIRST, answer } from "./choices";
+import { queueAbility, runQueue, sideOf } from "./effects";
 import { attackablePlayers, rulesOf, targetableBases } from "./modes/standard";
 import { endTurn } from "./turn";
 import type {
@@ -21,8 +16,8 @@ import type {
 } from "./types";
 import {
   acquireCard,
+  cardsOnOffer,
   destroyBase,
-  isForSale,
   playerOf,
   scrapCard,
 } from "./zones";
@@ -121,12 +116,20 @@ function buy(
   card: CardId,
   events: GameEvent[],
 ): string | null {
-  if (!isForSale(state, card)) return "This card is not for sale";
+  if (!cardsOnOffer(state).includes(card)) return "This card is not for sale";
   const player = playerOf(state, playerId);
   const { cost } = defOf(card);
   if (player.trade < cost) return "Not enough trade";
   player.trade -= cost;
-  acquireCard(state, playerId, card, events);
+  acquireCard(state, playerId, card, "discard", events);
+  if (state.turn.nextShipToTop > 0 && isShip(card))
+    state.choice = {
+      kind: "destination",
+      player: playerId,
+      source: null,
+      postponable: false,
+      card,
+    };
   return null;
 }
 

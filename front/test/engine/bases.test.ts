@@ -57,11 +57,7 @@ test("every ability of a base is fresh again at its owner's turn", () => {
 });
 
 test("any base can be played and can start a turn", () => {
-  // Central Office is left out: its "next ship on top" effect is not supported
-  // yet.
-  const bases = CARD_DEFS.filter(
-    (d) => d.type === "base" && d.id !== "centralOffice",
-  );
+  const bases = CARD_DEFS.filter((d) => d.type === "base");
   for (const def of bases) {
     const s0 = game({ hand: [def.id] });
     const card = find(s0, def.id);

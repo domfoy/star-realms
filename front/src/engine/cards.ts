@@ -384,3 +384,7 @@ export function defOf(card: CardId): CardDef {
   if (separator < 0) throw new Error(`Unknown card: ${card}`);
   return cardDef(card.slice(0, separator));
 }
+
+export function isShip(card: CardId): boolean {
+  return defOf(card).type === "ship";
+}

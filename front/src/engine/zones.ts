@@ -51,8 +51,11 @@ export function drawCards(
 }
 
 /** Cards on offer: the trade row and the top Explorer. */
-export function isForSale(state: GameState, card: CardId): boolean {
-  return state.tradeRow.includes(card) || state.explorers[0] === card;
+export function cardsOnOffer(state: GameState): CardId[] {
+  return [
+    ...state.tradeRow.filter((card) => card !== null),
+    ...state.explorers.slice(0, 1),
+  ];
 }
 
 /** Takes a card on offer out of its place, and refills its trade row slot. */
@@ -65,16 +68,45 @@ export function takeFromOffer(state: GameState, card: CardId): void {
   }
 }
 
-/** Moves a card on offer to the player's discard pile. Payment is up to the caller. */
+/** Moves a card on offer to the player's discard pile, or on top of the deck. Payment is up to the caller. */
 export function acquireCard(
   state: GameState,
   playerId: PlayerId,
   card: CardId,
+  to: "deck" | "discard",
   events: GameEvent[],
 ): void {
   takeFromOffer(state, card);
-  playerOf(state, playerId).discard.push(card);
+  const player = playerOf(state, playerId);
+  if (to === "deck") player.deck.unshift(card);
+  else player.discard.push(card);
   events.push({ type: "acquired", player: playerId, card });
+}
+
+/** Moves a card from the player's discard pile to the top of the deck. */
+export function moveToDeck(
+  state: GameState,
+  playerId: PlayerId,
+  card: CardId,
+): void {
+  const { deck, discard } = playerOf(state, playerId);
+  if (!removeFrom(discard, card)) throw new Error(`Not discarded: ${card}`);
+  deck.unshift(card);
+}
+
+/** Moves cards from the player's hand to the discard pile. */
+export function discardCards(
+  state: GameState,
+  playerId: PlayerId,
+  cards: CardId[],
+  events: GameEvent[],
+): void {
+  const { hand, discard } = playerOf(state, playerId);
+  for (const card of cards) {
+    if (!removeFrom(hand, card)) throw new Error(`Not in hand: ${card}`);
+    discard.push(card);
+    events.push({ type: "discarded", player: playerId, card });
+  }
 }
 
 /** Moves a base from play to its owner's discard pile, as a plain card. */

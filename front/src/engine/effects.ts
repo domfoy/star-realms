@@ -1,8 +1,7 @@
-import { defOf } from "./cards";
+import { defOf, isShip } from "./cards";
 import { rulesOf, targetableBases } from "./modes/standard";
 import type {
   AbilityKind,
-  Action,
   CardId,
   Choice,
   Effect,
@@ -13,16 +12,7 @@ import type {
   SideState,
   Zone,
 } from "./types";
-import {
-  destroyBase,
-  drawCards,
-  playerOf,
-  removeFrom,
-  scrapCard,
-  takeFromOffer,
-} from "./zones";
-
-export const ANSWER_FIRST = "Answer the pending choice first";
+import { cardsOnOffer, drawCards, playerOf } from "./zones";
 
 export function sideOf(state: GameState, player: PlayerId): SideState {
   const side = state.sides.find((s) => s.players.includes(player));
@@ -120,8 +110,29 @@ function resolve(
         options: effect.options,
       });
       return;
+    case "acquireShipFree": {
+      const ships = cardsOnOffer(state).filter(isShip);
+      askForCards(state, queued, "acquireFree", ships, 1, 1);
+      return;
+    }
+    case "nextShipToTop":
+      state.turn.nextShipToTop += 1;
+      return;
+    case "copyShip": {
+      const ships = shipsToCopy(state, player, queued.source);
+      askForCards(state, queued, "copyShip", ships, 1, 1);
+      return;
+    }
+    case "discardThenDraw": {
+      const { hand } = playerOf(state, player);
+      askForCards(state, queued, "discard", [...hand], 0, effect.max);
+      return;
+    }
+    case "drawPerBlobPlayed":
+      drawCards(state, player, countBlobsPlayed(state), events);
+      return;
     default:
-      throw new Error(`Unsupported effect: ${effect.kind}`);
+      effect satisfies never;
   }
 }
 
@@ -145,11 +156,13 @@ function askedBy(
   return { player, source, postponable: first && canWait };
 }
 
+type PickPurpose = Extract<Choice, { kind: "pickCards" }>["purpose"];
+
 /** Asks to pick cards, or skips the effect when there are none to pick. */
 function askForCards(
   state: GameState,
   queued: QueuedEffect,
-  purpose: "scrap" | "destroyBase",
+  purpose: Exclude<PickPurpose, "forcedDiscard">,
   eligible: CardId[],
   min: number,
   max: number,
@@ -173,7 +186,7 @@ function skip(state: GameState, skipped: QueuedEffect): void {
 }
 
 /** Whether `next`, queued right behind `effect`, belongs to the same use of an ability. */
-function follows(next: QueuedEffect, effect: QueuedEffect): boolean {
+export function follows(next: QueuedEffect, effect: QueuedEffect): boolean {
   return (
     !next.first &&
     next.player === effect.player &&
@@ -188,7 +201,7 @@ function cardsIn(state: GameState, player: PlayerId, zone: Zone): CardId[] {
     : playerOf(state, player)[zone];
 }
 
-function mustDiscard(
+export function mustDiscard(
   state: GameState,
   target: PlayerId,
   events: GameEvent[],
@@ -197,100 +210,8 @@ function mustDiscard(
   events.push({ type: "mustDiscard", player: target });
 }
 
-/**
- * Answers or postpones the pending choice, without running the queue. Returns
- * the reason of a refusal, in which case nothing has changed.
- */
-export function answer(
-  state: GameState,
-  action: Action,
-  events: GameEvent[],
-): string | null {
-  const { choice } = state;
-  if (!choice) throw new Error("There is no choice to answer");
-  if (action.type === "postpone") return postpone(state, choice);
-
-  if (choice.kind === "pickCards" && action.type === "pickCards") {
-    const refusal = checkPick(choice, action.cards);
-    if (refusal !== null) return refusal;
-    const asked = takeAsked(state);
-    if (choice.purpose === "scrap")
-      scrapPicked(state, asked, action.cards, events);
-    else if (choice.purpose === "destroyBase")
-      for (const card of action.cards) destroyBase(state, card, events);
-    else throw new Error(`Unsupported choice: ${choice.purpose}`);
-    return null;
-  }
-  if (choice.kind === "option" && action.type === "pickOption") {
-    const effects = choice.options[action.index];
-    if (!effects) return "This option does not exist";
-    // The ability has begun: what the option asks next cannot wait.
-    replaceWith(state, { ...takeAsked(state), first: false }, effects);
-    return null;
-  }
-  if (choice.kind === "pickPlayer" && action.type === "pickPlayer") {
-    if (!choice.eligible.includes(action.player))
-      return "This player cannot be picked";
-    takeAsked(state);
-    mustDiscard(state, action.player, events);
-    return null;
-  }
-  return ANSWER_FIRST;
-}
-
-/** Ends the pending choice, and takes the effect that asked it off the queue. */
-function takeAsked(state: GameState): QueuedEffect {
-  const asked = state.queue.shift();
-  if (!asked) throw new Error("No effect is waiting for an answer");
-  state.choice = null;
-  return asked;
-}
-
-/** Drops the rest of the ability that is asking, and keeps it for later this turn. */
-function postpone(state: GameState, choice: Choice): string | null {
-  if (!choice.postponable) return "This choice cannot wait";
-  const asked = takeAsked(state);
-  while (state.queue[0] && follows(state.queue[0], asked)) state.queue.shift();
-  const card = playerOf(state, asked.player).inPlay.find(
-    (c) => c.id === asked.source,
-  );
-  if (!card) throw new Error(`Not in play: ${asked.source}`);
-  card.abilities[asked.ability] = "available";
-  return null;
-}
-
-function checkPick(
-  { eligible, min, max }: { eligible: CardId[]; min: number; max: number },
-  cards: CardId[],
-): string | null {
-  if (cards.some((card) => !eligible.includes(card)))
-    return "This card cannot be picked";
-  if (new Set(cards).size < cards.length)
-    return "A card can be picked only once";
-  if (cards.length > max) return "Too many cards picked";
-  if (cards.length < min) return "Not enough cards picked";
-  return null;
-}
-
-function scrapPicked(
-  state: GameState,
-  asked: QueuedEffect,
-  cards: CardId[],
-  events: GameEvent[],
-): void {
-  const { hand, discard } = playerOf(state, asked.player);
-  for (const card of cards) {
-    if (!removeFrom(hand, card) && !removeFrom(discard, card))
-      takeFromOffer(state, card);
-    scrapCard(state, asked.player, card, events);
-  }
-  const { effect } = asked;
-  if (effect.kind === "scrapCards" && effect.drawPerCard && cards.length > 0)
-    replaceWith(state, asked, [{ kind: "draw", amount: cards.length }]);
-}
-
 /** Puts `effects` at the front of the queue, in the place of `queued`. */
-function replaceWith(
+export function replaceWith(
   state: GameState,
   queued: QueuedEffect,
   effects: Effect[],
@@ -316,4 +237,29 @@ function countBases(state: GameState, player: PlayerId): number {
   return playerOf(state, player).inPlay.filter(
     (card) => defOf(card.id).type === "base",
   ).length;
+}
+
+/**
+ * The ships Stealth Needle can copy: the player's other ships in play, all
+ * played this turn since ships leave play at its end. A Needle that has copied
+ * nothing has nothing to give.
+ */
+function shipsToCopy(
+  state: GameState,
+  player: PlayerId,
+  needle: CardId,
+): CardId[] {
+  return playerOf(state, player)
+    .inPlay.filter(
+      ({ id, copyOf }) =>
+        id !== needle &&
+        isShip(id) &&
+        (copyOf !== null || defOf(id).id !== "stealthNeedle"),
+    )
+    .map((card) => card.id);
+}
+
+function countBlobsPlayed(state: GameState): number {
+  return state.turn.played.filter((card) => card.factions.includes("Blob"))
+    .length;
 }
