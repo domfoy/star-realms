@@ -1,8 +1,15 @@
 import { isDeepStrictEqual } from "node:util";
 import { describe, expect, test } from "vitest";
 import { applyAction, legalActions } from "../../src/engine";
-import type { Action, GameState, PlayerId } from "../../src/engine";
+import type {
+  Action,
+  CardId,
+  Choice,
+  GameState,
+  PlayerId,
+} from "../../src/engine";
 import { cardsOnOffer } from "../../src/engine/zones";
+import { allCards } from "./helpers";
 import {
   checkInvariants,
   newGame,
@@ -28,6 +35,44 @@ test("the same actions from the same seed give the same game", () => {
   }
 });
 
+/** Answers to a pending choice, right and wrong. Cards stay in `eligible` order. */
+function answers(state: GameState, choice: Choice): Action[] {
+  const pick = (cards: CardId[]): Action => ({ type: "pickCards", cards });
+  switch (choice.kind) {
+    case "pickCards": {
+      const { eligible, min, max } = choice;
+      const [first] = eligible;
+      const other = allCards(state).find((card) => !eligible.includes(card));
+      const size = Math.max(min, 1);
+      return [
+        ...eligible.map((card) => pick([card])),
+        // Of a size that is allowed: only the card is wrong.
+        ...(other ? [pick([...eligible.slice(0, size - 1), other])] : []),
+        ...(first ? [pick([first, first])] : []),
+        ...(eligible.length > max ? [pick(eligible.slice(0, max + 1))] : []),
+        ...(min > 0 ? [pick(eligible.slice(0, min - 1))] : []),
+      ];
+    }
+    case "option":
+      return Array.from({ length: choice.options.length + 2 }, (_, i) => ({
+        type: "pickOption",
+        index: i - 1,
+      }));
+    case "pickPlayer":
+      return state.players.map(({ id }) => ({
+        type: "pickPlayer",
+        player: id,
+      }));
+    case "destination":
+      return [
+        { type: "pickDestination", to: "deck" },
+        { type: "pickDestination", to: "discard" },
+      ];
+    case "confirmAbility":
+      return []; // "confirm" is always tried
+  }
+}
+
 /** What a player could try, whether it is allowed or not. */
 function candidates(state: GameState, player: PlayerId): Action[] {
   const { hand, combat } = state.players.find((p) => p.id === player) ?? {
@@ -51,14 +96,20 @@ function candidates(state: GameState, player: PlayerId): Action[] {
     { type: "endTurn" },
     { type: "postpone" },
     { type: "confirm" },
+    ...(state.choice ? answers(state, state.choice) : []),
   ];
 }
 
 test("legal actions and applyAction agree on what is allowed", () => {
+  const met = new Set<Choice["kind"]>();
   for (const seed of seeds(10)) {
     const states = [newGame(seed)];
     simulate(seed, BOTH_RANDOM, (state) => states.push(state));
-    for (const state of states.filter((_, index) => index % 10 === 0)) {
+    const sampled = states.filter(
+      (state, index) => state.choice || index % 10 === 0,
+    );
+    for (const state of sampled) {
+      if (state.choice) met.add(state.choice.kind);
       for (const { id } of state.players) {
         const legal = legalActions(state, id);
         for (const action of candidates(state, id)) {
@@ -74,6 +125,7 @@ test("legal actions and applyAction agree on what is allowed", () => {
       }
     }
   }
+  expect([...met]).toEqual(expect.arrayContaining(["pickCards", "option"]));
 });
 
 test("a refused action stops the simulation, and says which", () => {
@@ -93,7 +145,19 @@ describe("checkInvariants rejects", () => {
   const broken: [string, (state: GameState) => void, RegExp][] = [
     ["a missing card", (s) => s.tradeDeck.pop(), /110 cards/],
     ["a doubled card", (s) => (s.tradeDeck[0] = "scout#1"), /110 cards/],
-    ["a short trade row", (s) => s.tradeRow.pop(), /110 cards|5 slots/],
+    ["a sixth trade row slot", (s) => s.tradeRow.push(null), /5 slots/],
+    [
+      "an effect queued without a choice",
+      (s) =>
+        s.queue.push({
+          player: "0",
+          source: "scout#1",
+          ability: "primary",
+          effect: { kind: "draw", amount: 1 },
+          first: true,
+        }),
+      /queued without a choice/,
+    ],
     [
       "negative authority",
       (s) => s.sides.forEach((x) => (x.authority = -1)),
