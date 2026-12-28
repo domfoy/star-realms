@@ -12,14 +12,5 @@
     "jsx": "react-jsx",
     "types": ["vite/client", "node"]
   },
-  "include": [
-    "src/engine",
-    "src/match",
-    "src/ai",
-    "src/ui",
-    "test/engine",
-    "test/match",
-    "test/ai",
-    "test/ui"
-  ]
+  "include": ["src", "test"]
 }

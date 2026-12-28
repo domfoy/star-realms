@@ -105,6 +105,7 @@ interface Table {
   close(): void;
 }
 
+/** Opens the match for all its seats. No move may be sent from inside `onView`. */
 function openTable(
   initial: MatchState,
   on: {

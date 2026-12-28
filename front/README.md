@@ -1,30 +1,59 @@
-# React + TypeScript + Vite
+# Star Realms 1v1
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A two-player deck-building game in the browser: two people on one screen, or
+one person against a simple computer opponent. Games are saved in the browser
+after each action, and can be continued from the start screen.
 
-Currently, two official plugins are available:
+The rules and the design are in
+[the design document](../docs/superpowers/specs/2026-12-28-1v1-game-design.md).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Commands
 
-## Expanding the ESLint configuration
+Run them from this folder, after `npm install`.
 
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
+| Command             | What it does                                    |
+| ------------------- | ----------------------------------------------- |
+| `npm run dev`       | Starts the game for development                 |
+| `npx vitest run`    | Runs all tests once (`npm test` keeps watching) |
+| `npm run typecheck` | Checks the types                                |
+| `npm run lint`      | Checks the code style                           |
+| `npm run build`     | Checks the types, then builds into `dist/`      |
+| `npm run preview`   | Serves the build                                |
 
-- Configure the top-level `parserOptions` property like this:
+## Folders
 
-```js
-export default {
-  // other rules...
-  parserOptions: {
-    ecmaVersion: 'latest',
-    sourceType: 'module',
-    project: ['./tsconfig.json', './tsconfig.node.json'],
-    tsconfigRootDir: __dirname,
-  },
-}
+```
+src/
+  engine/    the rules: TypeScript, no React and no boardgame.io
+    cards       definitions of all cards, effects written as data
+    effects     one handler per kind of effect
+    modes/      standard (1v1)
+  match/     undo, redo, log and saved games, and the boardgame.io connection
+  ai/        computer opponent
+  ui/        React
+data/        the card list that the tests compare the definitions with
+test/        one folder per folder of src/
 ```
 
-- Replace `plugin:@typescript-eslint/recommended` to `plugin:@typescript-eslint/recommended-type-checked` or `plugin:@typescript-eslint/strict-type-checked`
-- Optionally add `plugin:@typescript-eslint/stylistic-type-checked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and add `plugin:react/recommended` & `plugin:react/jsx-runtime` to the `extends` list
+`src/ai` and `src/ui` only ever see a player's view of the game, never its
+whole state. Raise `SAVE_VERSION` in `src/match/saves.ts` whenever a change of
+the rules, the cards or the random generator could alter a saved game.
+
+## Checks in a real browser
+
+The unit tests run without a layout and load the development build of
+boardgame.io, so check these by hand after a change of the screens or of the
+match layer.
+
+**Layout.** With `npm run dev`, open `/demo.html?board=crowded` at 1280x720 and
+at 850x390. The page does not scroll; every card, pool, pile and button is
+fully inside the window; each hand card can be clicked on its visible part.
+`/demo.html` lists the other boards. This page is not part of the build.
+
+**Game.** With `npm run build`, then `npm run preview`, and the browser console
+open, which must stay free of errors:
+
+1. Play a game against the computer to the end: "… wins" appears.
+2. Start a game for two: the "Pass to …" screen shows no card.
+3. Play a card, reload the page: "Continue" is offered, and after it Undo still
+   takes the card back.

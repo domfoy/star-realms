@@ -9,6 +9,7 @@ import tseslint from "typescript-eslint";
 const tsFiles = ["**/*.{ts,tsx}"];
 
 export default [
+  { ignores: ["dist/"] },
   { files: ["**/*.{js,mjs,cjs,jsx}"] },
   { languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } } },
   { languageOptions: { globals: globals.browser } },

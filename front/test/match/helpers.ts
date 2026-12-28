@@ -8,6 +8,8 @@ import {
 } from "../../src/match/match";
 import { randomLegal, simulate } from "../engine/simulate";
 
+export { MemoryStorage } from "../../src/match/memoryStorage";
+
 export function setupOf(patch: Partial<MatchSetup> = {}): MatchSetup {
   return {
     id: "m1",
@@ -45,25 +47,4 @@ export function randomMatch(seed: number, id = "m1"): MatchState[] {
     matches.push(match);
   }
   return matches;
-}
-
-/** Keeps its entries in memory, like a browser's storage of its own. */
-export class MemoryStorage {
-  private readonly entries = new Map<string, string>();
-
-  get length() {
-    return this.entries.size;
-  }
-  key(index: number) {
-    return [...this.entries.keys()][index] ?? null;
-  }
-  getItem(key: string) {
-    return this.entries.get(key) ?? null;
-  }
-  setItem(key: string, value: string) {
-    this.entries.set(key, value);
-  }
-  removeItem(key: string) {
-    this.entries.delete(key);
-  }
 }

@@ -13,11 +13,8 @@
   },
   "dependencies": {
     "boardgame.io": "^0.50.2",
-    "immer": "^10.1.1",
-    "lodash": "^4.17.21",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "use-immer": "^0.10.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
