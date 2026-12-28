@@ -1,9 +1,14 @@
+import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { createSaveStore } from "../match/saves";
+import { App } from "./App";
 import { Board, type BoardHandlers } from "./Board";
 import { demoBoards } from "./demoBoards";
 
-// Development only: /demo.html?board=<name> shows a board and logs its clicks.
-const name = new URLSearchParams(window.location.search).get("board");
+// Development only: /demo.html?board=<name> shows a board and logs its clicks,
+// /demo.html?app=1 the real game.
+const query = new URLSearchParams(window.location.search);
+const name = query.get("board");
 const view = demoBoards.get(name ?? "start");
 const handlers: BoardHandlers = {
   act: (action) => console.log("act", JSON.stringify(action)),
@@ -11,10 +16,21 @@ const handlers: BoardHandlers = {
   redo: () => console.log("redo"),
 };
 
+const app = (
+  <StrictMode>
+    <App
+      saves={createSaveStore(localStorage, () => new Date())}
+      newSeed={() => Math.floor(Math.random() * 2 ** 32)}
+    />
+  </StrictMode>
+);
+
 const root = document.getElementById("root");
 if (!root) throw new Error("No #root in demo.html");
 createRoot(root).render(
-  view ? (
+  query.has("app") ? (
+    app
+  ) : view ? (
     <Board
       view={view}
       handlers={handlers}

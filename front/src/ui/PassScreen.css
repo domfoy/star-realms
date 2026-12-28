@@ -1,0 +1,19 @@
+.pass-screen {
+  display: flex;
+  flex-direction: column;
+  gap: calc(3 * var(--u));
+  align-items: center;
+  justify-content: center;
+}
+
+.pass-screen h1 {
+  font-size: calc(5 * var(--u));
+  line-height: 1.15;
+  text-align: center;
+}
+
+.pass-screen .button {
+  min-width: calc(22 * var(--u));
+  min-height: max(calc(5.5 * var(--u)), 44px);
+  font-size: max(calc(2 * var(--u)), 16px);
+}

@@ -175,6 +175,20 @@ test("the keys leave an ability menu and text fields alone", async () => {
   expect(undo).toHaveBeenCalledTimes(1);
 });
 
+test("undo then redo does not open an ability menu again", async () => {
+  const start = matchOf(
+    game({ hand: ["scout"], bases: ["tradingPost"], tradeRow: ["ram"] }),
+  );
+  const { user } = playBoard(
+    play(start, { type: "playCard", card: "scout#1" }),
+  );
+  await user.click(button(/^Trading Post/));
+  expect(screen.getByRole("dialog", { name: /abilities$/ })).toBeTruthy();
+  await user.click(button("Undo"));
+  await user.click(button("Redo"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
 test("clicks are ignored until the view changes", () => {
   const state = game({ hand: ["scout", "viper"], trade: 2 });
   const { act: sent, undo, update, view } = showBoard(state);

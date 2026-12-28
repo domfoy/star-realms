@@ -1,8 +1,4 @@
-/* --u is 1% of the width of a 16:9 window: 12.8px at 1280x720. */
 .board {
-  --u: min(1vw, 1.7778vh);
-  position: fixed;
-  inset: 0;
   display: grid;
   grid-template:
     "top    top    opponent-piles" calc(8.3 * var(--u))
@@ -14,65 +10,9 @@
   box-sizing: border-box;
   padding: calc(0.9 * var(--u));
   overflow: hidden;
-  background: radial-gradient(1px 1px at 20% 30%, #fff, transparent),
-    radial-gradient(1px 1px at 71% 12%, #cfe0ff, transparent),
-    radial-gradient(1.5px 1.5px at 44% 78%, #fff, transparent),
-    radial-gradient(1px 1px at 88% 64%, #fff, transparent),
-    radial-gradient(1px 1px at 9% 86%, #ffe9c9, transparent),
-    radial-gradient(ellipse at 75% 90%, #1d1a4a 0%, transparent 55%),
-    radial-gradient(ellipse at 15% 20%, #10264a 0%, transparent 50%), #05070f;
-  background-size:
-    190px 170px,
-    230px 260px,
-    310px 280px,
-    270px 210px,
-    350px 330px,
-    auto,
-    auto,
-    auto;
-  color: #f3f6ff;
-  font-family: system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-  font-size: calc(1.15 * var(--u));
   user-select: none;
   -webkit-touch-callout: none;
   touch-action: manipulation;
-  color-scheme: dark; /* scroll bars */
-}
-
-.board h2,
-.board h3,
-.board p {
-  margin: 0;
-}
-
-.button {
-  box-sizing: border-box;
-  min-height: max(calc(3.6 * var(--u)), 34px);
-  padding: 0 calc(1.4 * var(--u));
-  border: calc(0.15 * var(--u)) solid #8c9ac0;
-  border-radius: calc(0.6 * var(--u));
-  background: #1c2848;
-  color: #f3f6ff;
-  cursor: pointer;
-  font: inherit;
-  font-size: max(calc(1.4 * var(--u)), 13px);
-  font-weight: 700;
-}
-
-.button--main {
-  border-color: #fff;
-  background: #1f4fb8;
-}
-
-.button:hover:enabled {
-  filter: brightness(1.25);
-}
-
-.button:disabled {
-  border-color: #3a4256;
-  background: #121a30;
-  color: #7f8aa8;
-  cursor: default;
 }
 
 /* Undo and the menu stay within reach over a choice. */
@@ -447,7 +387,6 @@
 }
 
 .main-button:focus-visible,
-.button:focus-visible,
 .pile__open:focus-visible,
 .ability-menu button:focus-visible {
   outline: calc(0.25 * var(--u)) solid #ffe45c;

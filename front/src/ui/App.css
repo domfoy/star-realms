@@ -1,0 +1,25 @@
+/* Short messages, in the free space above the main button. */
+.notices {
+  --u: min(1vw, 1.7778vh);
+  position: fixed;
+  z-index: 30;
+  right: calc(0.9 * var(--u));
+  bottom: calc(7.4 * var(--u));
+  display: grid;
+  gap: calc(0.5 * var(--u));
+  width: calc(16 * var(--u));
+  color: #10141f;
+  font-family: system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font-size: max(calc(1.2 * var(--u)), 12px);
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}
+
+.notices p {
+  margin: 0;
+  padding: 0.4em 0.5em;
+  border-radius: 0.5em;
+  background: #ffd23f;
+  box-shadow: 0 0 0.6em #000;
+}

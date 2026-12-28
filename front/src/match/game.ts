@@ -1,6 +1,5 @@
 import { ActivePlayers, INVALID_MOVE } from "boardgame.io/core";
 import type { Game, Move } from "boardgame.io";
-import { current } from "immer";
 import type { Action, PlayerId } from "../engine";
 import {
   act,
@@ -20,9 +19,20 @@ export function isMatchView(g: G): g is MatchView {
 }
 
 /**
+ * A plain copy of what a move receives, which is a draft of the immer inside
+ * boardgame.io. `current` from the project's immer cannot read it in a browser:
+ * that build names its private fields differently. A match is plain JSON.
+ */
+function withoutDrafts(g: G): G {
+  return JSON.parse(JSON.stringify(g));
+}
+
+/**
  * Runs a match through boardgame.io. Every rule stays in the match module:
  * `act`, `undo` and `redo` are the only ways to change the match.
  * Clients must be created with one player per seat (`numPlayers`).
+ * `onChange` runs before boardgame.io stores the match: it must not throw, and
+ * must not send another move before it returns.
  */
 export function createMatchGame(
   initial: MatchState,
@@ -38,7 +48,7 @@ export function createMatchGame(
       client: false,
       noLimit: true,
       move: ({ G, playerID }, ...args: Args) => {
-        const match = current(G);
+        const match = withoutDrafts(G);
         if (isMatchView(match)) return INVALID_MOVE;
         const result = run(match, playerID, ...args);
         if (!result.ok) {

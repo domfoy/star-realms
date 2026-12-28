@@ -23,6 +23,7 @@ import { HiddenHand, Pile } from "./Pile";
 import { PlayerPanel } from "./PlayerPanel";
 import { usePicking } from "./usePicking";
 import { useSendOnce } from "./useSendOnce";
+import "./Screen.css";
 import "./Board.css";
 
 export interface BoardHandlers {
@@ -76,7 +77,11 @@ export function Board(props: {
   const picking = usePicking(choice, position);
   const { handlers: zoomHandlers, endsLongPress, zoom } = useCardZoom();
   const act = (action: Action) => send(() => handlers.act(action));
-  const undo = () => sendInSeries(handlers.undo);
+  const undo = () => {
+    // Otherwise a redo, back to the same legal actions, would open it again.
+    setMenuOf(null);
+    sendInSeries(handlers.undo);
+  };
   const redo = () => sendInSeries(handlers.redo);
   const windowOpen = open !== null || abilitiesOf !== null;
 
@@ -154,7 +159,11 @@ export function Board(props: {
   const explorer = game.explorer;
 
   return (
-    <main className="board" {...zoomHandlers} onClickCapture={onClickCapture}>
+    <main
+      className="screen board"
+      {...zoomHandlers}
+      onClickCapture={onClickCapture}
+    >
       <button
         type="button"
         className="button board__menu"

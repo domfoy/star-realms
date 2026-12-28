@@ -5,30 +5,9 @@ import {
   SAVE_VERSION,
   type SavedMatch,
 } from "../../src/match/saves";
-import { accepted, play, randomMatch, setupOf } from "./helpers";
+import { accepted, MemoryStorage, play, randomMatch, setupOf } from "./helpers";
 
 const KEY = "star-realms:match:m1";
-
-/** Keeps its entries in memory, like a browser's storage of its own. */
-class MemoryStorage {
-  private readonly entries = new Map<string, string>();
-
-  get length() {
-    return this.entries.size;
-  }
-  key(index: number) {
-    return [...this.entries.keys()][index] ?? null;
-  }
-  getItem(key: string) {
-    return this.entries.get(key) ?? null;
-  }
-  setItem(key: string, value: string) {
-    this.entries.set(key, value);
-  }
-  removeItem(key: string) {
-    this.entries.delete(key);
-  }
-}
 
 const refuse = (): never => {
   throw new Error("Storage refused");
