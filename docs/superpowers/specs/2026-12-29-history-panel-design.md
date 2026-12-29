@@ -1,6 +1,6 @@
 # Star Realms web: history panel design
 
-Status: waiting for the owner's approval.
+Status: approved by the owner on 2026-12-29.
 
 Items marked **(call)** are choices made by the author of this document. The others were decided by the project owner on 2026-12-29, in conversation or by approving the mockup.
 
