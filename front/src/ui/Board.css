@@ -15,6 +15,28 @@
   touch-action: manipulation;
 }
 
+/* With several opponents: one on display, the others in a list. The piles of
+   the one on display join the top line, yours go above the main button. */
+.board--several {
+  grid-template:
+    "top    top    list" calc(8.3 * var(--u))
+    "market market list" calc(16.8 * var(--u))
+    "bases  middle panels" calc(8.8 * var(--u))
+    "bases  hand   main" minmax(0, 1fr)
+    / calc(18.3 * var(--u)) minmax(0, 1fr) calc(16 * var(--u));
+}
+
+.board--several > .board__piles {
+  grid-area: main;
+  align-self: start;
+  height: auto;
+}
+
+/* No higher than the button, or it would cover the piles. */
+.board--several > .board__main {
+  align-self: end;
+}
+
 /* Undo and the menu stay within reach over a choice. */
 .board__menu {
   position: absolute;
@@ -78,6 +100,47 @@
   grid-area: top;
   display: flex;
   padding-left: calc(9.5 * var(--u));
+}
+
+.board--several .board__top {
+  gap: calc(1.2 * var(--u));
+  margin-left: calc(9.5 * var(--u));
+  padding: 0 calc(1.2 * var(--u));
+  border: calc(0.15 * var(--u)) solid #45537a;
+  border-radius: calc(0.8 * var(--u));
+  background: rgb(18 26 48 / 60%);
+}
+
+.board--several .board__top--preview {
+  border-color: #ffe45c;
+  border-style: dashed;
+}
+
+.board__facing {
+  display: grid;
+  flex: none;
+  gap: calc(0.4 * var(--u));
+  align-content: center;
+  justify-items: start;
+  width: calc(9 * var(--u));
+}
+
+.board__facing-name {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: calc(1.35 * var(--u));
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board__preview {
+  padding: calc(0.1 * var(--u)) calc(0.6 * var(--u));
+  border-radius: calc(1 * var(--u));
+  background: #ffe45c;
+  color: #221a00;
+  font-size: calc(1.1 * var(--u));
+  font-weight: 700;
 }
 
 .board__opponent {
@@ -149,6 +212,12 @@
   --card-h: calc(8 * var(--u));
   width: var(--card-w);
   height: var(--card-h);
+}
+
+/* Smaller, to stay inside the frame of the one on display. */
+.board--several .board__top .pile > * {
+  --card-w: calc(5 * var(--u));
+  --card-h: calc(7 * var(--u));
 }
 
 .pile__empty {

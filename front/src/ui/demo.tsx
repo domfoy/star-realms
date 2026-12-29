@@ -1,10 +1,12 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createSaveStore } from "../match/saves";
+import type { MatchView } from "../match/match";
 import type { BoardHandlers } from "../match/useMatch";
 import { App } from "./App";
 import { Board } from "./Board";
 import { demoBoards } from "./demoBoards";
+import { useDisplay } from "./display";
 
 // Development only: /demo.html?board=<name> shows a board and logs its clicks,
 // /demo.html?app=1 the real game.
@@ -26,18 +28,25 @@ const app = (
   </StrictMode>
 );
 
+function DemoBoard({ view }: { view: MatchView }) {
+  const display = useDisplay(view.game);
+  return (
+    <Board
+      {...{ view, handlers }}
+      {...display}
+      busy={false}
+      onNewGame={() => console.log("new game")}
+    />
+  );
+}
+
 const root = document.getElementById("root");
 if (!root) throw new Error("No #root in demo.html");
 createRoot(root).render(
   query.has("app") ? (
     app
   ) : view ? (
-    <Board
-      view={view}
-      handlers={handlers}
-      busy={false}
-      onNewGame={() => console.log("new game")}
-    />
+    <DemoBoard view={view} />
   ) : (
     <ul>
       {[...demoBoards.keys()].map((board) => (

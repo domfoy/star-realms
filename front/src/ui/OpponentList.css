@@ -1,0 +1,89 @@
+/* The rows share the height of the list, up to a limit when there are few. */
+.opponents {
+  grid-area: list;
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.6 * var(--u));
+  min-height: 0;
+}
+
+.opponent {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  column-gap: calc(0.6 * var(--u));
+  box-sizing: border-box;
+  min-height: 0;
+  max-height: calc(5.2 * var(--u));
+  padding: 0 calc(0.8 * var(--u));
+  border: calc(0.15 * var(--u)) solid #45537a;
+  border-radius: calc(0.8 * var(--u));
+  background: #121a30;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.opponent:hover:enabled {
+  filter: brightness(1.25);
+}
+
+.opponent:focus-visible {
+  outline: calc(0.25 * var(--u)) solid #ffe45c;
+  outline-offset: calc(0.1 * var(--u));
+}
+
+.opponent:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.opponent--on-display {
+  border-color: #fff;
+  background: #26365f;
+}
+
+.opponent--attackable {
+  border-color: #ff4b3e;
+  box-shadow: 0 0 calc(0.5 * var(--u)) calc(0.2 * var(--u)) #ff4b3e;
+}
+
+.opponent__name {
+  overflow: hidden;
+  font-size: calc(1.35 * var(--u));
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.opponent__facts {
+  display: flex;
+  gap: calc(0.4 * var(--u));
+  align-items: center;
+  color: #b9c3da;
+  font-size: calc(1.15 * var(--u));
+  white-space: nowrap;
+}
+
+/* Cards still to discard, at the start of the player's next turn. */
+.opponent__discards {
+  display: flex;
+  gap: calc(0.2 * var(--u));
+  align-items: center;
+  padding: 0 calc(0.4 * var(--u));
+  border-radius: calc(0.4 * var(--u));
+  background: #f3f6ff;
+  color: #10141f;
+  font-weight: 800;
+}
+
+.opponent__authority {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  font-size: calc(3.7 * var(--u));
+  line-height: 1;
+}

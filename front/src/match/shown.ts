@@ -68,6 +68,6 @@ function peopleIn({ setup, game }: MatchView): PlayerView[] {
   return game.players.filter((_, seat) => setup.seats[seat]?.kind === "human");
 }
 
-function isOut(player: PlayerView): boolean {
+export function isOut(player: PlayerView): boolean {
   return player.authority <= 0;
 }

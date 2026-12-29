@@ -7,13 +7,14 @@ import type {
   PlayerView,
 } from "../engine";
 import type { MatchView } from "../match/match";
-import { withoutActions } from "../match/shown";
+import { isOut, withoutActions } from "../match/shown";
 import type { BoardHandlers } from "../match/useMatch";
 import { CardFace } from "./CardFace";
 import { CardInPlay } from "./CardInPlay";
 import { useCardZoom } from "./CardZoom";
 import { ChoicePanel } from "./ChoicePanel";
 import { namesOf } from "./describe";
+import { opponentsInOrder } from "./display";
 import { REPEATS } from "./heldKeys";
 import { Labels } from "./Labels";
 import { MainButton } from "./MainButton";
@@ -21,6 +22,7 @@ import { Market, type Offered } from "./Market";
 import { Menu, PileWindow } from "./Menu";
 import { Middle } from "./Middle";
 import { isBase, offerFor } from "./offers";
+import { OpponentList } from "./OpponentList";
 import { OpponentTop } from "./OpponentTop";
 import { OptionChoice } from "./OptionChoice";
 import { PlayerPanel } from "./PlayerPanel";
@@ -36,22 +38,32 @@ const BASE_ROWS = 3;
 
 /**
  * The table, seen by `view.game.you`, whose hand is null when it may not be
- * shown. `busy`: the computer is playing.
+ * shown. `busy`: the computer is playing. `display`: the opponent whose cards
+ * are on the table, chosen with `onKeep` when there are several.
  */
 export function Board(props: {
   view: MatchView;
   handlers: BoardHandlers;
   busy: boolean;
+  display: PlayerId;
+  onKeep(player: PlayerId): void;
   onNewGame(): void;
 }) {
-  const { handlers, busy } = props;
+  const { handlers, busy, display, onKeep } = props;
   const view = busy ? withoutActions(props.view) : props.view;
   const { game, canUndo, canRedo } = view;
   const { legal, players, choice } = game;
   const names = namesOf(view);
   const nameOf = (player: PlayerView) => names[player.id] ?? "";
   const you = players.find((p) => p.id === game.you);
-  const opponents = players.filter((p) => p.id !== game.you);
+  const opponents = opponentsInOrder(game);
+  // By the size of the match: the list stays when a single opponent is left.
+  const several = players.length > 2;
+
+  const [preview, setPreview] = useState<PlayerId | null>(null);
+  const previewed = opponents.find((p) => p.id === preview && !isOut(p));
+  const facing = previewed ?? opponents.find((p) => p.id === display);
+  const isPreview = facing !== undefined && facing.id !== display;
 
   const [open, setOpen] = useState<"menu" | PlayerId | null>(null);
   const opened = players.find((p) => p.id === open);
@@ -118,9 +130,19 @@ export function Board(props: {
     />
   );
 
+  const facingPiles = facing && (
+    <div className="board__piles">
+      <PlayerPiles
+        player={facing}
+        owner={`${nameOf(facing)}'s`}
+        onOpen={() => setOpen(facing.id)}
+      />
+    </div>
+  );
+
   return (
     <main
-      className="screen board"
+      className={several ? "screen board board--several" : "screen board"}
       {...zoomHandlers}
       onClickCapture={onClickCapture}
     >
@@ -131,30 +153,36 @@ export function Board(props: {
       >
         Menu
       </button>
-      <div className="board__top">
-        {opponents.map((opponent) => (
+      <div
+        className={isPreview ? "board__top board__top--preview" : "board__top"}
+      >
+        {several && facing && (
+          <div className="board__facing">
+            <span className="board__facing-name">{nameOf(facing)}</span>
+            {isPreview && <span className="board__preview">Preview</span>}
+          </div>
+        )}
+        {facing && (
           <OpponentTop
-            key={opponent.id}
-            player={opponent}
-            name={nameOf(opponent)}
+            key={facing.id}
+            player={facing}
+            name={nameOf(facing)}
             cardInPlay={cardInPlay}
           />
-        ))}
+        )}
+        {several && facingPiles}
       </div>
-      <div className="board__opponent-piles">
-        {opponents.map((opponent) => (
-          <div key={opponent.id} className="board__piles">
-            <PlayerPiles
-              player={opponent}
-              owner={`${nameOf(opponent)}'s`}
-              onOpen={() => setOpen(opponent.id)}
-            />
-          </div>
-        ))}
-      </div>
+      {several ? (
+        <OpponentList
+          {...{ opponents, game, names, display, onKeep }}
+          onPreview={setPreview}
+        />
+      ) : (
+        <div className="board__opponent-piles">{facingPiles}</div>
+      )}
       <Market game={game} offered={offered} />
       <div className="board__panels">
-        {opponents.map(panel)}
+        {!several && opponents.map(panel)}
         {you && panel(you)}
       </div>
 

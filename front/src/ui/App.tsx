@@ -4,6 +4,7 @@ import type { SaveStore } from "../match/saves";
 import { useMatch } from "../match/useMatch";
 import { Board } from "./Board";
 import { namesOf } from "./describe";
+import { useDisplay } from "./display";
 import { EndScreen } from "./EndScreen";
 import { ignoreHeldKey } from "./heldKeys";
 import { OutScreen } from "./OutScreen";
@@ -82,6 +83,7 @@ function MatchScreen(props: {
   const { initial, saves, computerDelayMs, onNewGame } = props;
   const match = useMatch(initial, saves, { computerDelayMs });
   const { view, shown, handlers, busy, notSaved, refusal } = match;
+  const display = useDisplay(view.game);
   const names = namesOf(view);
   const { result } = view.game;
   const people = view.setup.seats.filter((seat) => seat.kind === "human");
@@ -93,7 +95,11 @@ function MatchScreen(props: {
       ) : (
         // A board that showed a hand is not reused without it: nothing opened
         // from that hand, such as an enlarged card, may stay for a moment more.
-        <Board key={shown.kind} {...{ view, handlers, busy, onNewGame }} />
+        <Board
+          key={shown.kind}
+          {...{ view, handlers, busy, onNewGame }}
+          {...display}
+        />
       )}
       {match.out && (
         <OutScreen
