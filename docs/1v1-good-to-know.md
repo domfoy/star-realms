@@ -153,8 +153,9 @@ to a player who is out are those of free-for-all.
 ### Traps met with free-for-all
 
 - **Only `whatToShow()` in [shown.ts](../front/src/match/shown.ts) decides whose hand is on screen.** A mode must not
-  get round it. [secrecy.test.tsx](../front/test/ui/secrecy.test.tsx) plays ten mixes of people and computers against
-  it.
+  get round it. Ten mixes of people and computers are played against it, by
+  [secrecy.test.tsx](../front/test/ui/secrecy.test.tsx) and
+  [secrecy-people.test.tsx](../front/test/ui/secrecy-people.test.tsx).
 - **The board is remounted when a hand appears or goes away** (its `key` in [App.tsx](../front/src/ui/App.tsx)).
   Without that, an enlarged card of the hand stayed in the page for a moment after the turn. So an open menu closes
   then, and what must survive, such as the opponent on display, is kept above the board.
