@@ -1,6 +1,6 @@
 # Star Realms web: free-for-all design
 
-Status: waiting for the owner's approval.
+Status: approved by the owner on 2026-12-29.
 
 Items marked **(call)** are choices made by the author of this document. Everything else was decided or confirmed by the project owner on 2026-12-29, or comes from the rulebook.
 
