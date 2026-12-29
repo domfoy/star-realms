@@ -1,7 +1,8 @@
-import { applyAction, createGame, viewFor } from "../engine";
+import { applyAction, createGame, playersAllowed, viewFor } from "../engine";
 import type {
   Action,
   GameEvent,
+  GameMode,
   GameState,
   GameView,
   PlayerId,
@@ -14,6 +15,7 @@ export interface Seat {
 
 export interface MatchSetup {
   id: string;
+  mode: GameMode;
   seed: number;
   seats: Seat[]; // seat n is player `${n}`
   undo: "turn" | "off";
@@ -42,7 +44,7 @@ export interface MatchState {
   state: GameState;
   actions: Step[];
   log: LogEntry[];
-  past: Snapshot[]; // current turn only, oldest first
+  past: Snapshot[]; // this turn since the last knock-out, oldest first
   future: Step[]; // undone steps, next to redo first
 }
 
@@ -59,11 +61,27 @@ export type MatchResult =
   | { ok: true; match: MatchState }
   | { ok: false; reason: string };
 
+/** Why no match can be made of this setup, or null. */
+export function setupProblem(setup: MatchSetup): string | null {
+  const { mode, seats } = setup;
+  const { min, max } = playersAllowed(mode);
+  if (seats.length < min || seats.length > max) {
+    const range = min === max ? `${min}` : `${min} to ${max}`;
+    return `This mode is for ${range} players`;
+  }
+  if (!seats.some((seat) => seat.kind === "human"))
+    return "A game needs at least one person";
+  return null;
+}
+
+/** Throws when the setup has a problem. */
 export function createMatch(setup: MatchSetup): MatchState {
+  const problem = setupProblem(setup);
+  if (problem !== null) throw new Error(problem);
   const playerIds = setup.seats.map((_, seat) => String(seat));
   return {
     setup,
-    state: createGame({ mode: "standard", playerIds }, setup.seed),
+    state: createGame({ mode: setup.mode, playerIds }, setup.seed),
     actions: [],
     log: [],
     past: [],
@@ -109,10 +127,10 @@ export function redo(match: MatchState, player: PlayerId): MatchResult {
 }
 
 export function viewMatch(match: MatchState, player: PlayerId): MatchView {
-  const { id, seats, undo: undoSetting } = match.setup;
+  const { id, mode, seats, undo: undoSetting } = match.setup;
   const allowed = undoRefusal(match, player) === null;
   return {
-    setup: { id, seats, undo: undoSetting },
+    setup: { id, mode, seats, undo: undoSetting },
     game: viewFor(match.state, player),
     log: match.log,
     canUndo: allowed && match.past.length > 0,
@@ -120,14 +138,20 @@ export function viewMatch(match: MatchState, player: PlayerId): MatchView {
   };
 }
 
-/** Applies a step, leaving `future` to redo unless the turn or game is over. */
+/**
+ * Applies a step, leaving `future` to redo unless the turn or game is over, or
+ * someone has been knocked out: their cards are now public, so undoing would
+ * let a player look at them and take the attack back.
+ */
 function advance(match: MatchState, step: Step, future: Step[]): MatchResult {
   const { setup, state: before, actions, log, past } = match;
   const result = applyAction(before, step.player, step.action);
   if (!result.ok) return result;
   const { state, events } = result;
   const closed =
-    state.result !== null || state.turn.number !== before.turn.number;
+    state.result !== null ||
+    state.turn.number !== before.turn.number ||
+    events.some((event) => event.type === "eliminated");
   const snapshot: Snapshot = {
     state: before,
     actionCount: actions.length,

@@ -74,7 +74,7 @@ function board(
   game: Pick<GameView, "tradeRow" | "legal"> & { mainButton: MainButton },
 ): MatchView {
   return {
-    setup: { id: "demo", seats: SEATS, undo: "turn" },
+    setup: { id: "demo", mode: "standard", seats: SEATS, undo: "turn" },
     game: {
       you: "0",
       active: "0",
@@ -291,6 +291,7 @@ function deal(
 ): MatchState {
   const match = createMatch({
     id: "demo",
+    mode: "standard",
     seed: 1,
     seats: SEATS,
     undo: "turn",

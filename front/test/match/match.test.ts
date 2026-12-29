@@ -4,13 +4,20 @@ import {
   act,
   createMatch,
   redo,
+  setupProblem,
   undo,
   viewMatch,
   type MatchSetup,
   type MatchState,
 } from "../../src/match/match";
-import { find, game, player, type GamePatch } from "../engine/helpers";
-import { accepted, play, randomMatch, setupOf } from "./helpers";
+import {
+  find,
+  freeForAll,
+  game,
+  player,
+  type GamePatch,
+} from "../engine/helpers";
+import { accepted, play, randomMatch, seatsOf, setupOf } from "./helpers";
 
 /** A match in the middle of a game described with def ids. */
 function matchOf(patch: GamePatch, setup?: Partial<MatchSetup>): MatchState {
@@ -21,6 +28,19 @@ const playCard = (match: MatchState, defId: string): Action => ({
   type: "playCard",
   card: find(match.state, defId),
 });
+
+/** Three people; the first can knock the second out with one attack. */
+function beforeKnockOut(): MatchState {
+  const state = freeForAll(3, {
+    hand: ["scout", "viper"],
+    combat: 50,
+    authority: { "1": 5 },
+  });
+  const seats = seatsOf("hhh");
+  return { ...createMatch(setupOf({ mode: "freeForAll", seats })), state };
+}
+
+const KNOCK_OUT: Action = { type: "attackPlayer", target: "1", amount: 5 };
 
 const NOTHING_TO_UNDO = { ok: false, reason: "Nothing to undo" };
 
@@ -240,8 +260,77 @@ test("a view reveals neither the seed nor undo history", () => {
   const json = JSON.stringify(view);
   for (const key of ["seed", "past", "future", "rng", "actions"])
     expect(json).not.toContain(`"${key}"`);
-  const { id, seats, undo: setting } = setupOf();
-  expect(view.setup).toEqual({ id, seats, undo: setting });
+  const { id, mode, seats, undo: setting } = setupOf();
+  expect(view.setup).toEqual({ id, mode, seats, undo: setting });
   expect(view.game.you).toBe("1");
   expect(view.log).toEqual(play(start, playCard(start, "scout")).log);
+});
+
+test.each([
+  ["standard", "h", "This mode is for 2 players"],
+  ["standard", "hhh", "This mode is for 2 players"],
+  ["freeForAll", "hc", "This mode is for 3 to 6 players"],
+  ["freeForAll", "hhhhhhh", "This mode is for 3 to 6 players"],
+  ["standard", "cc", "A game needs at least one person"],
+  ["freeForAll", "ccc", "A game needs at least one person"],
+] satisfies [MatchSetup["mode"], string, string][])(
+  "a %s match of %s is refused",
+  (mode, kinds, reason) => {
+    const setup = setupOf({ mode, seats: seatsOf(kinds) });
+    expect(setupProblem(setup)).toBe(reason);
+    expect(() => createMatch(setup)).toThrow(new Error(reason));
+  },
+);
+
+test.each([
+  ["standard", "hc"],
+  ["freeForAll", "hcc"],
+  ["freeForAll", "ccccch"],
+] satisfies [MatchSetup["mode"], string][])(
+  "a %s match of %s is created in its mode",
+  (mode, kinds) => {
+    const setup = setupOf({ mode, seats: seatsOf(kinds) });
+    expect(setupProblem(setup)).toBeNull();
+    const match = createMatch(setup);
+    expect(match.state.mode).toBe(mode);
+    expect(viewMatch(match, "0").setup.mode).toBe(mode);
+  },
+);
+
+test("a knock-out cannot be undone, what follows can", () => {
+  const start = beforeKnockOut();
+  const played = play(start, playCard(start, "scout"));
+  expect(viewMatch(played, "0").canUndo).toBe(true);
+
+  const knocked = play(played, KNOCK_OUT);
+  expect(knocked.log.map(({ event }) => event.type)).toContain("eliminated");
+  expect(knocked.state.result).toBeNull();
+  expect(knocked.state.turn).toMatchObject({ number: 1, active: "0" });
+  expect(viewMatch(knocked, "0")).toMatchObject({
+    canUndo: false,
+    canRedo: false,
+  });
+  expect(undo(knocked, "0")).toEqual(NOTHING_TO_UNDO);
+
+  const after = play(knocked, playCard(start, "viper"));
+  expect(viewMatch(after, "0").canUndo).toBe(true);
+  const undone = accepted(undo(after, "0"));
+  expect(undone.state).toEqual(knocked.state);
+  expect(undone.log).toEqual(knocked.log);
+  expect(undone.actions).toEqual(knocked.actions);
+  expect(undo(undone, "0")).toEqual(NOTHING_TO_UNDO);
+});
+
+test("a knock-out that follows an undo clears redo", () => {
+  const start = beforeKnockOut();
+  const played = play(
+    start,
+    playCard(start, "scout"),
+    playCard(start, "viper"),
+  );
+  const undone = accepted(undo(played, "0"));
+  expect(viewMatch(undone, "0").canRedo).toBe(true);
+  const knocked = play(undone, KNOCK_OUT);
+  expect(viewMatch(knocked, "0").canRedo).toBe(false);
+  expect(redo(knocked, "0")).toEqual({ ok: false, reason: "Nothing to redo" });
 });

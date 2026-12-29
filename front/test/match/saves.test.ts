@@ -1,11 +1,24 @@
 import { expect, test } from "vitest";
-import { redo, undo, viewMatch, type MatchState } from "../../src/match/match";
+import {
+  createMatch,
+  redo,
+  undo,
+  viewMatch,
+  type MatchState,
+} from "../../src/match/match";
 import {
   createSaveStore,
   SAVE_VERSION,
   type SavedMatch,
 } from "../../src/match/saves";
-import { accepted, MemoryStorage, play, randomMatch, setupOf } from "./helpers";
+import {
+  accepted,
+  MemoryStorage,
+  play,
+  randomMatch,
+  seatsOf,
+  setupOf,
+} from "./helpers";
 
 const KEY = "star-realms:match:m1";
 
@@ -38,11 +51,12 @@ function tampered(match: MatchState, patch: object): MemoryStorage {
   return storage;
 }
 
-test("a game resumed at any point continues identically", () => {
+/** Saves and reloads random games at many points, then plays on. */
+function expectResumedGamesToContinue(players: number) {
   let choices = 0;
   let playAlls = 0;
   for (let seed = 1; seed <= 5; seed += 1) {
-    const matches = randomMatch(seed);
+    const matches = randomMatch(seed, "m1", players);
     const firstChoice = matches.findIndex((m) => m.state.choice);
     const firstPlayAll = matches.findIndex((m) => m.state.turn.playAll);
     matches.forEach((match, index) => {
@@ -65,6 +79,14 @@ test("a game resumed at any point continues identically", () => {
   }
   expect(choices).toBeGreaterThan(0);
   expect(playAlls).toBeGreaterThan(0);
+}
+
+test("a game resumed at any point continues identically", () => {
+  expectResumedGamesToContinue(2);
+});
+
+test("a free-for-all resumed at any point continues identically", () => {
+  expectResumedGamesToContinue(4);
 });
 
 test("undo and redo of the current turn survive a reload", () => {
@@ -196,6 +218,7 @@ test("saves are listed most recent first, and foreign keys are ignored", () => {
     usable: true,
     id: match.setup.id,
     savedAt,
+    mode: match.setup.mode,
     seats: match.setup.seats,
     turn: match.state.turn.number,
   });
@@ -205,4 +228,82 @@ test("saves are listed most recent first, and foreign keys are ignored", () => {
     entry(old, "2026-12-26T08:00:00.000Z"),
     { usable: false, id: "broken" },
   ]);
+});
+
+/** A 1v1 save as written before matches had a mode. Never regenerate it. */
+const SAVE_WITHOUT_MODE =
+  '{"version":1,"savedAt":"2026-12-28T12:00:00.000Z","setup":{"id":"m1",' +
+  '"seed":1,"seats":[{"name":"Ann","kind":"human"},' +
+  '{"name":"Bob","kind":"human"}],"undo":"turn"},"actions":[' +
+  '{"player":"1","action":{"type":"playAll"}},' +
+  '{"player":"1","action":{"type":"endTurn"}},' +
+  '{"player":"0","action":{"type":"playAll"}}],"redo":[' +
+  '{"player":"0","action":{"type":"acquire","card":"ram#2"}}]}';
+
+test("a save without a mode opens as 1v1", () => {
+  const storage = new MemoryStorage();
+  storage.setItem(KEY, SAVE_WITHOUT_MODE);
+  const store = createSaveStore(storage, NOON);
+  expect(store.list()).toMatchObject([
+    { usable: true, id: "m1", mode: "standard", turn: 2 },
+  ]);
+  const loaded = store.load("m1");
+  if (!loaded) throw new Error("Not loaded");
+  expect(loaded.setup).toEqual(setupOf());
+  const played = play(
+    createMatch(setupOf()),
+    { type: "playAll" },
+    { type: "endTurn" },
+    { type: "playAll" },
+  );
+  expect(loaded.state).toEqual(played.state);
+  const redone = accepted(redo(loaded, "0"));
+  expect(redone.state).toEqual(
+    play(played, { type: "acquire", card: "ram#2" }).state,
+  );
+});
+
+test("undo after a knock-out survives a reload", () => {
+  // A random game with steps to undo in the turn of a knock-out, after it.
+  const match = randomMatch(1, "m1", 4).find(
+    (m) =>
+      !m.state.result &&
+      m.past.length >= 1 &&
+      m.log.some(
+        ({ turn, event }) =>
+          turn === m.state.turn.number && event.type === "eliminated",
+      ),
+  );
+  if (!match) throw new Error("No step follows a knock-out");
+  const { active } = match.state.turn;
+  const undone = accepted(undo(match, active));
+  const store = createSaveStore(new MemoryStorage(), NOON);
+  store.save(undone);
+  const loaded = store.load("m1");
+  if (!loaded) throw new Error("Not loaded");
+  expect(loaded).toEqual(undone);
+  expect(accepted(redo(loaded, active))).toEqual(match);
+  // Back to the knock-out, and no further.
+  let back = loaded;
+  while (viewMatch(back, active).canUndo) back = accepted(undo(back, active));
+  expect(back.log.at(-1)?.turn).toBe(match.state.turn.number);
+  expect(back.log.map(({ event }) => event.type)).toContain("eliminated");
+});
+
+test("a free-for-all is listed with its mode", () => {
+  const match = randomMatch(1, "m1", 3).at(10) ?? refuse();
+  const store = createSaveStore(new MemoryStorage(), NOON);
+  store.save(match);
+  expect(store.list()).toMatchObject([{ usable: true, mode: "freeForAll" }]);
+});
+
+test.each([
+  ["two seats for a free-for-all", setupOf({ mode: "freeForAll" })],
+  ["three seats for a 1v1", setupOf({ seats: seatsOf("hhh") })],
+  ["nobody but computers", setupOf({ seats: seatsOf("cc") })],
+])("a save with %s is listed as unusable", (_, setup) => {
+  const storage = tampered(unfinished(10), { setup, actions: [], redo: [] });
+  const store = createSaveStore(storage, NOON);
+  expect(store.list()).toEqual([{ usable: false, id: "m1" }]);
+  expect(store.load("m1")).toBeNull();
 });

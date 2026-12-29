@@ -1,8 +1,9 @@
 import { z } from "zod";
-import type { Action } from "../engine";
+import type { Action, GameMode } from "../engine";
 import {
   act,
   createMatch,
+  setupProblem,
   type MatchSetup,
   type MatchState,
   type Seat,
@@ -28,6 +29,7 @@ export type SaveEntry =
       usable: true;
       id: string;
       savedAt: string;
+      mode: GameMode;
       seats: Seat[];
       turn: number;
     }
@@ -81,6 +83,8 @@ const savedMatchSchema = z.object({
   savedAt: z.iso.datetime(),
   setup: z.object({
     id: z.string(),
+    // Saves made before there were modes are all 1v1.
+    mode: z.enum(["standard", "freeForAll"]).default("standard"),
     seed: z.number(),
     seats: z.array(
       z.object({ name: z.string(), kind: z.enum(["human", "computer"]) }),
@@ -161,11 +165,15 @@ function toSave(
   };
 }
 
-/** The save in `text`, or null when it is damaged, too old or not `id`'s. */
+/**
+ * The save in `text`, or null when it is damaged, too old, not `id`'s or of a
+ * setup no match can be made of.
+ */
 function readSave(id: string, text: string): SavedMatch | null {
   const json: unknown = attempt(() => JSON.parse(text), null);
   const { data } = savedMatchSchema.safeParse(json);
-  return data?.setup.id === id ? data : null;
+  if (data?.setup.id !== id) return null;
+  return setupProblem(data.setup) === null ? data : null;
 }
 
 /** The match a save describes, or null when an action is refused. */
@@ -188,6 +196,7 @@ function toEntry(id: string, saved: SavedMatch | null): SaveEntry {
     usable: true,
     id,
     savedAt,
+    mode: setup.mode,
     seats: setup.seats,
     turn: ended.length + 1,
   };

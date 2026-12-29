@@ -36,6 +36,7 @@ export function App(props: {
             setMatch(
               createMatch({
                 id: newMatchId(),
+                mode: "standard",
                 seed: newSeed(),
                 seats,
                 undo: "turn",
