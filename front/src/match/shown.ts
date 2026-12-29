@@ -41,21 +41,22 @@ export function whatToShow(view: MatchView, present: PlayerId | null): Shown {
   return { kind: "table", player: present ?? (next ?? first).id };
 }
 
-/** Every hand hidden, and nothing that can be done. */
-export function withoutHands(view: MatchView): MatchView {
-  const { game } = view;
+/** The same view for someone who can only look. */
+export function withoutActions(view: MatchView): MatchView {
   return {
     ...view,
-    game: {
-      ...game,
-      players: game.players.map((player) => ({ ...player, hand: null })),
-      legal: [],
-      choice: null, // it can name cards of the hand
-      mainButton: null,
-    },
+    game: { ...view.game, legal: [], choice: null, mainButton: null },
     canUndo: false,
     canRedo: false,
   };
+}
+
+/** Every hand hidden, and nothing that can be done. */
+export function withoutHands(view: MatchView): MatchView {
+  // A choice can name cards of the hand, so it must go with the actions.
+  const { game, ...rest } = withoutActions(view);
+  const players = game.players.map((player) => ({ ...player, hand: null }));
+  return { ...rest, game: { ...game, players } };
 }
 
 /** Whether no person is left in a game that goes on. */

@@ -1,5 +1,14 @@
-import type { AbilityKind, Action, CardId, GameView } from "../engine";
+import {
+  defOf,
+  type AbilityKind,
+  type Action,
+  type CardId,
+  type GameView,
+  type InPlayCard,
+} from "../engine";
 import type { Glow } from "./CardFace";
+
+export const isBase = (card: InPlayCard) => defOf(card.id).type === "base";
 
 /** What the player may do with one card, and how it is lit. */
 export interface CardOffer {

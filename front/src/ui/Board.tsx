@@ -1,14 +1,13 @@
-import { useEffect, useState, type MouseEvent } from "react";
-import {
-  defOf,
-  type Action,
-  type CardId,
-  type InPlayCard,
-  type MainButton,
-  type PlayerId,
-  type PlayerView,
+import { useState, type MouseEvent } from "react";
+import type {
+  Action,
+  CardId,
+  InPlayCard,
+  PlayerId,
+  PlayerView,
 } from "../engine";
 import type { MatchView } from "../match/match";
+import { withoutActions } from "../match/shown";
 import type { BoardHandlers } from "../match/useMatch";
 import { CardFace } from "./CardFace";
 import { CardInPlay } from "./CardInPlay";
@@ -16,31 +15,24 @@ import { useCardZoom } from "./CardZoom";
 import { ChoicePanel } from "./ChoicePanel";
 import { namesOf } from "./describe";
 import { REPEATS } from "./heldKeys";
-import { Amount } from "./icons";
 import { Labels } from "./Labels";
+import { MainButton } from "./MainButton";
+import { Market, type Offered } from "./Market";
 import { Menu, PileWindow } from "./Menu";
-import { offerFor } from "./offers";
+import { Middle } from "./Middle";
+import { isBase, offerFor } from "./offers";
+import { OpponentTop } from "./OpponentTop";
 import { OptionChoice } from "./OptionChoice";
-import { HiddenHand, Pile } from "./Pile";
 import { PlayerPanel } from "./PlayerPanel";
+import { PlayerPiles } from "./PlayerPiles";
 import { usePicking } from "./usePicking";
 import { useSendOnce } from "./useSendOnce";
+import { useUndoKeys } from "./useUndoKeys";
 import "./Screen.css";
 import "./Board.css";
 
-const MAIN_BUTTONS: Record<
-  MainButton,
-  { label: string; action: Action["type"] }
-> = {
-  playAll: { label: "Play all", action: "playAll" },
-  attack: { label: "Attack", action: "attackPlayer" },
-  endTurn: { label: "End turn", action: "endTurn" },
-};
-
 const BASES_PER_ROW = 2;
 const BASE_ROWS = 3;
-
-const isBase = (card: InPlayCard) => defOf(card.id).type === "base";
 
 /**
  * The table, seen by `view.game.you`, whose hand is null when it may not be
@@ -53,14 +45,13 @@ export function Board(props: {
   onNewGame(): void;
 }) {
   const { handlers, busy } = props;
-  const view = busy ? watching(props.view) : props.view;
+  const view = busy ? withoutActions(props.view) : props.view;
   const { game, canUndo, canRedo } = view;
   const { legal, players, choice } = game;
   const names = namesOf(view);
   const nameOf = (player: PlayerView) => names[player.id] ?? "";
   const you = players.find((p) => p.id === game.you);
   const opponents = players.filter((p) => p.id !== game.you);
-  const active = players.find((p) => p.id === game.active);
 
   const [open, setOpen] = useState<"menu" | PlayerId | null>(null);
   const opened = players.find((p) => p.id === open);
@@ -84,17 +75,7 @@ export function Board(props: {
   const redo = () => sendInSeries(handlers.redo);
   const windowOpen = open !== null || abilitiesOf !== null;
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!event.ctrlKey && !event.metaKey) return;
-      if (event.key.toLowerCase() !== "z" || windowOpen) return;
-      if (isTextField(event.target)) return;
-      event.preventDefault();
-      if (event.shiftKey ? canRedo : canUndo) (event.shiftKey ? redo : undo)();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  });
+  useUndoKeys({ enabled: !windowOpen, canUndo, canRedo, undo, redo });
 
   const onClickCapture = (event: MouseEvent) => {
     if (endsLongPress()) event.stopPropagation();
@@ -102,7 +83,7 @@ export function Board(props: {
   };
 
   /** A card outside play: a click can only do one thing. */
-  const offered = (card: CardId) => {
+  const offered: Offered = (card) => {
     const { click, glow } = offerFor(game, card);
     return (
       picking.propsFor(card) ?? {
@@ -125,21 +106,6 @@ export function Board(props: {
     />
   );
 
-  const piles = (player: PlayerView, owner: string) => {
-    const top = player.discard.at(-1);
-    return (
-      <>
-        <Pile
-          name={`${owner} discard pile`}
-          count={player.discard.length}
-          top={top === undefined ? undefined : { card: top, size: "small" }}
-          onOpen={() => setOpen(player.id)}
-        />
-        <Pile name={`${owner} deck`} count={player.deckCount} />
-      </>
-    );
-  };
-
   const panel = (player: PlayerView) => (
     <PlayerPanel
       key={player.id}
@@ -151,11 +117,6 @@ export function Board(props: {
       )}
     />
   );
-
-  const mainButton = game.mainButton && MAIN_BUTTONS[game.mainButton];
-  const mainAction =
-    mainButton && legal.find((a) => a.type === mainButton.action);
-  const explorer = game.explorer;
 
   return (
     <main
@@ -172,51 +133,26 @@ export function Board(props: {
       </button>
       <div className="board__top">
         {opponents.map((opponent) => (
-          <div key={opponent.id} className="board__opponent">
-            <HiddenHand name={nameOf(opponent)} count={opponent.handCount} />
-            <section className="fan" aria-label={`${nameOf(opponent)}'s bases`}>
-              {opponent.inPlay.filter(isBase).map(cardInPlay)}
-            </section>
-          </div>
+          <OpponentTop
+            key={opponent.id}
+            player={opponent}
+            name={nameOf(opponent)}
+            cardInPlay={cardInPlay}
+          />
         ))}
       </div>
       <div className="board__opponent-piles">
         {opponents.map((opponent) => (
           <div key={opponent.id} className="board__piles">
-            {piles(opponent, `${nameOf(opponent)}'s`)}
+            <PlayerPiles
+              player={opponent}
+              owner={`${nameOf(opponent)}'s`}
+              onOpen={() => setOpen(opponent.id)}
+            />
           </div>
         ))}
       </div>
-
-      <div className="board__market">
-        <Pile
-          name="Explorer pile"
-          count={game.explorerCount}
-          top={
-            explorer === null
-              ? undefined
-              : { card: explorer, size: "medium", ...offered(explorer) }
-          }
-        />
-        <section className="board__row" aria-label="Trade row">
-          {game.tradeRow.map((card, slot) =>
-            card === null ? (
-              <span key={slot} className="board__empty-slot">
-                Empty
-              </span>
-            ) : (
-              <CardFace
-                key={slot}
-                card={card}
-                size="medium"
-                sideways
-                {...offered(card)}
-              />
-            ),
-          )}
-        </section>
-        <Pile name="Trade deck" count={game.tradeDeckCount} />
-      </div>
+      <Market game={game} offered={offered} />
       <div className="board__panels">
         {opponents.map(panel)}
         {you && panel(you)}
@@ -229,17 +165,16 @@ export function Board(props: {
           </div>
         ))}
       </section>
-      <div className="board__middle">
-        <section className="fan" aria-label="Played cards">
-          {players
-            .flatMap((p) => p.inPlay)
-            .filter((card) => !isBase(card))
-            .map(cardInPlay)}
-        </section>
-        {active && <Pools player={active} />}
+      <Middle game={game} cardInPlay={cardInPlay} />
+      <div className="board__piles">
+        {you && (
+          <PlayerPiles
+            player={you}
+            owner="Your"
+            onOpen={() => setOpen(you.id)}
+          />
+        )}
       </div>
-      <div className="board__piles">{you && piles(you, "Your")}</div>
-
       <section className="board__hand fan" aria-label="Your hand">
         {you?.hand?.map((card) => (
           <div key={card} className="slot">
@@ -251,19 +186,12 @@ export function Board(props: {
         )}
       </section>
       <div className="board__main">
-        {mainButton && mainAction && (
-          <button
-            type="button"
-            className={`main-button main-button--${game.mainButton}`}
-            onClick={(event) =>
-              sendFromMainButton(event, mainButton.label, () =>
-                handlers.act(mainAction),
-              )
-            }
-          >
-            {mainButton.label}
-          </button>
-        )}
+        <MainButton
+          game={game}
+          onPress={(event, label, action) =>
+            sendFromMainButton(event, label, () => handlers.act(action))
+          }
+        />
       </div>
       <div className="board__undo" {...REPEATS}>
         <button
@@ -319,38 +247,6 @@ export function Board(props: {
       {zoom}
       <p className="board__turn-phone">Turn your phone</p>
     </main>
-  );
-}
-
-/** Where Ctrl+Z belongs to the text being typed. */
-function isTextField(target: EventTarget | null): boolean {
-  return (
-    target instanceof Element &&
-    target.closest("input, textarea, select, [contenteditable]") !== null
-  );
-}
-
-/** The same view for someone who can only look. */
-function watching(view: MatchView): MatchView {
-  return {
-    ...view,
-    game: { ...view.game, legal: [], mainButton: null, choice: null },
-    canUndo: false,
-    canRedo: false,
-  };
-}
-
-function Pools({ player }: { player: PlayerView }) {
-  const { trade, combat } = player;
-  return (
-    <div className="pools">
-      <Amount kind="trade" value={trade} label={`${trade} trade to spend`} />
-      <Amount
-        kind="combat"
-        value={combat}
-        label={`${combat} combat to spend`}
-      />
-    </div>
   );
 }
 
