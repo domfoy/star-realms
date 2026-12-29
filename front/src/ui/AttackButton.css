@@ -55,12 +55,11 @@
   line-height: 1.1;
 }
 
+/* Never cut: it says who is attacked. The longest names take two lines. */
 .attack__name {
   display: block;
-  overflow: hidden;
-  font-size: calc(1.35 * var(--u));
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: calc(1.25 * var(--u));
+  overflow-wrap: anywhere;
 }
 
 /* The next click sends. */

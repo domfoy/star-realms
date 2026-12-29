@@ -33,6 +33,13 @@
   height: calc(5.7 * var(--u));
 }
 
+/* Nothing under the name: it would stick to the top of so low a panel. */
+.board--several
+  .panel:not(.panel--active, :has(.panel__discards))
+  .panel__name {
+  grid-row: 1 / span 2;
+}
+
 .board--several .panel__discards {
   bottom: calc(0.4 * var(--u));
 }
@@ -138,13 +145,13 @@
   width: calc(9 * var(--u));
 }
 
+/* Whole, on up to three lines: the list cuts the long names. */
 .board__facing-name {
-  overflow: hidden;
   max-width: 100%;
-  font-size: calc(1.35 * var(--u));
+  font-size: calc(1.25 * var(--u));
   font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .board__preview {

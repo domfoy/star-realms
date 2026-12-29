@@ -67,20 +67,32 @@ function player(id: PlayerId, patch: Partial<PlayerView>): PlayerView {
   };
 }
 
+type Market = Pick<GameView, "tradeRow" | "legal"> & { mainButton: MainButton };
+
 /** The view of the player "0", whose turn it is. */
 function board(
   you: Partial<PlayerView>,
   opponent: Partial<PlayerView>,
-  game: Pick<GameView, "tradeRow" | "legal"> & { mainButton: MainButton },
+  game: Market,
 ): MatchView {
+  return tableOf(SEATS, [you, opponent], game);
+}
+
+/** The same with a player per seat, "0" first. */
+function tableOf(
+  seats: Seat[],
+  players: Partial<PlayerView>[],
+  game: Market,
+): MatchView {
+  const mode = seats.length > 2 ? "freeForAll" : "standard";
   return {
-    setup: { id: "demo", mode: "standard", seats: SEATS, undo: "turn" },
+    setup: { id: "demo", mode, seats, undo: "turn" },
     game: {
       you: "0",
       active: "0",
       turnNumber: 9,
       phase: "main",
-      players: [player("0", you), player("1", opponent)],
+      players: players.map((patch, seat) => player(String(seat), patch)),
       tradeDeckCount: 62,
       explorer: "explorer#10",
       explorerCount: 8,
@@ -271,6 +283,168 @@ function crowded(): MatchView {
         { type: "endTurn" },
       ],
       mainButton: "playAll",
+    },
+  );
+}
+
+const attacks = (amounts: Record<PlayerId, number>): Action[] =>
+  Object.entries(amounts).map(([target, amount]) => ({
+    type: "attackPlayer",
+    target,
+    amount,
+  }));
+
+/** The opponent on display is protected, the other one is not. */
+function three(): MatchView {
+  const cards = [
+    inPlay("tradingPost#1", { primary: "used" }),
+    inPlay("battleMech#1"),
+    inPlay("corvette#1"),
+    inPlay("scout#1"),
+  ];
+  return tableOf(
+    [
+      { name: "Ana", kind: "human" },
+      { name: "Bruno", kind: "human" },
+      { name: "Computer 1", kind: "computer" },
+    ],
+    [
+      {
+        authority: 41,
+        trade: 3,
+        combat: 5,
+        hand: [],
+        inPlay: cards,
+        discard: ["viper#1"],
+      },
+      {
+        authority: 38,
+        inPlay: [inPlay("battleStation#1"), inPlay("theHive#1")],
+        discard: ["scout#9"],
+      },
+      {
+        authority: 27,
+        inPlay: [inPlay("blobWheel#1")],
+        discard: ["ram#1"],
+        pendingDiscards: 1,
+      },
+    ],
+    {
+      tradeRow: [
+        "cutter#1",
+        "blobFighter#1",
+        "warWorld#1",
+        "tradeBot#1",
+        "supplyBot#1",
+      ],
+      legal: [
+        ...scraps(cards),
+        ...acquire("explorer#10", "cutter#1", "blobFighter#1", "tradeBot#1"),
+        ...acquire("supplyBot#1"),
+        { type: "attackBase", card: "battleStation#1" },
+        { type: "attackBase", card: "blobWheel#1" },
+        ...attacks({ "2": 5 }),
+        { type: "endTurn" },
+      ],
+      mainButton: "attack",
+    },
+  );
+}
+
+/** Every opponent can be attacked. */
+function six(): MatchView {
+  const cards = [
+    inPlay("blobWheel#1"),
+    inPlay("battlecruiser#1"),
+    inPlay("corvette#1"),
+    inPlay("viper#1"),
+    inPlay("scout#1"),
+  ];
+  return tableOf(
+    [
+      { name: "Ana", kind: "human" },
+      { name: "Bruno", kind: "human" },
+      { name: "Chloé", kind: "human" },
+      { name: "Computer 1", kind: "computer" },
+      { name: "Computer 2", kind: "computer" },
+      { name: "Computer 3", kind: "computer" },
+    ],
+    [
+      { authority: 33, trade: 2, combat: 9, hand: [], inPlay: cards },
+      { authority: 44, inPlay: [inPlay("theHive#1")], discard: ["scout#9"] },
+      { authority: 50 },
+      { authority: 21, pendingDiscards: 2 },
+      { authority: 6, inPlay: [inPlay("barterWorld#1")] },
+      { authority: 37 },
+    ],
+    {
+      tradeRow: [
+        "cutter#1",
+        "battlePod#1",
+        "warWorld#1",
+        "freighter#1",
+        "blobFighter#1",
+      ],
+      legal: [
+        ...scraps(cards),
+        ...acquire("explorer#10", "cutter#1", "battlePod#1", "blobFighter#1"),
+        { type: "attackBase", card: "theHive#1" },
+        { type: "attackBase", card: "barterWorld#1" },
+        ...attacks({ "1": 9, "2": 9, "3": 9, "4": 6, "5": 9 }),
+        { type: "endTurn" },
+      ],
+      mainButton: "attack",
+    },
+  );
+}
+
+/**
+ * The most there can be on the table, with the longest names. In a game this
+ * hand would be played before the button attacks: here both must fit.
+ */
+function sixCrowded(): MatchView {
+  const { game } = crowded();
+  const [you, opponent] = game.players;
+  const theirs = [
+    ...["blobWheel#2", "theHive#1", "blobWheel#3"],
+    ...["barterWorld#2", "blobWorld#1", "centralOffice#2"],
+  ].map((id) => inPlay(id));
+  return tableOf(
+    [
+      { name: "Maximiliana Theodora", kind: "human" },
+      { name: "Bartholomew-Jonathan", kind: "human" },
+      { name: "WWWWWWWWWWWWWWWWWWWW", kind: "human" },
+      { name: "Computer 1", kind: "computer" },
+      { name: "Christopher-Augustin", kind: "human" },
+      { name: "Computer 2", kind: "computer" },
+    ],
+    [
+      { ...you, combat: 12 },
+      { ...opponent, inPlay: theirs },
+      {
+        authority: 48,
+        inPlay: ["battleStation#3", "warWorld#2", "theHive#2"].map((id) =>
+          inPlay(id),
+        ),
+        pendingDiscards: 2,
+      },
+      { authority: 0, handCount: 0, deckCount: 0 },
+      { authority: 104, inPlay: [inPlay("blobWheel#4")] },
+      { authority: 9, pendingDiscards: 1 },
+    ],
+    {
+      tradeRow: game.tradeRow,
+      legal: [
+        ...game.legal.filter(
+          ({ type }) => type !== "playAll" && type !== "attackBase",
+        ),
+        ...[...theirs.map(({ id }) => id), "battleStation#3"].map(
+          (card): Action => ({ type: "attackBase", card }),
+        ),
+        { type: "attackBase", card: "blobWheel#4" },
+        ...attacks({ "1": 12, "4": 12, "5": 9 }),
+      ],
+      mainButton: "attack",
     },
   );
 }
@@ -478,4 +652,7 @@ export const demoBoards: ReadonlyMap<string, MatchView> = new Map([
   ["optionChoice", optionChoice()],
   ["forcedDiscard", forcedDiscard()],
   ["menu", menu()],
+  ["three", three()],
+  ["six", six()],
+  ["sixCrowded", sixCrowded()],
 ]);

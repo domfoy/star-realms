@@ -17,6 +17,7 @@ import { MemoryStorage, play, randomMatch, setupOf } from "../match/helpers";
 import {
   AGAINST_COMPUTER,
   button,
+  firstAnswer,
   mainButton,
   openApp,
   seedStartedBy,
@@ -215,24 +216,9 @@ test("a whole game against the computer, on the main button alone", async () => 
   fireEvent.click(button("Against the computer"));
   const wins = () => screen.queryByRole("heading", { name: /wins$/ });
 
-  /** The first answer offered: a card to pick, then what confirms it. */
-  const answer = () => {
-    const option = document.querySelector(".option-choice__options button");
-    if (option) return option;
-    const buttons = [
-      ...document.querySelectorAll<HTMLButtonElement>(
-        ".choice-panel__buttons .button:not(.choice-panel__move)",
-      ),
-    ].filter((each) => !each.disabled);
-    return (
-      buttons[0] ??
-      document.querySelector(".card--glow-pick:not(.card--selected)")
-    );
-  };
-
   for (let step = 0; step < 3000 && !wins(); step++) {
     const next = await waitFor(() => {
-      const found = wins() ?? answer() ?? mainButton();
+      const found = wins() ?? firstAnswer() ?? mainButton();
       if (!found) throw new Error("Nothing to press");
       return found;
     });

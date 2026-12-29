@@ -76,6 +76,23 @@ export const button = (name: string | RegExp) =>
 export const mainButton = () =>
   document.querySelector<HTMLButtonElement>(".main-button");
 
+/** The first answer offered to a choice: a card to pick, then what confirms it. */
+export function firstAnswer(): Element | null {
+  const option = document.querySelector(".option-choice__options button");
+  if (option) return option;
+  // Without a question, a base with an ability to use has the same glow.
+  if (!document.querySelector(".choice-panel")) return null;
+  const buttons = [
+    ...document.querySelectorAll<HTMLButtonElement>(
+      ".choice-panel__buttons .button:not(.choice-panel__move)",
+    ),
+  ].filter((each) => !each.disabled);
+  return (
+    buttons[0] ??
+    document.querySelector(".card--glow-pick:not(.card--selected)")
+  );
+}
+
 /**
  * Keeps a key down on whatever has the focus, as browsers report it: Enter
  * clicks a button on every keydown, Space only once released.

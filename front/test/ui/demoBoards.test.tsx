@@ -22,6 +22,9 @@ test("there is a board for each situation to look at", () => {
     "optionChoice",
     "forcedDiscard",
     "menu",
+    "three",
+    "six",
+    "sixCrowded",
   ]);
 });
 
@@ -68,6 +71,42 @@ test("the crowded board has 10 cards in hand, 12 played and 6 bases a side", () 
     { hand: 10, bases: 6, ships: 12 },
     { hand: 10, bases: 6, ships: 0 },
   ]);
+});
+
+test.each([
+  ["three", "Pick a target"],
+  ["six", "Attack Bruno"],
+  ["sixCrowded", "Attack Bartholomew-Jonathan"],
+])("%s: the main button says %s", (name, label) => {
+  showView(boardNamed(name));
+  expect(screen.getByRole("button", { name: label })).toBeTruthy();
+});
+
+test("sixCrowded has 6 bases a side, 10 cards in hand, long names and a player out", () => {
+  const { game, setup } = boardNamed("sixCrowded");
+  const [you, facing] = game.players;
+  const basesOf = (seat: typeof you) =>
+    seat?.inPlay.filter((card) => defOf(card.id).type === "base").length;
+  expect([basesOf(you), basesOf(facing)]).toEqual([6, 6]);
+  expect([you?.hand?.length, facing?.handCount]).toEqual([10, 10]);
+  expect(game.players.filter((seat) => seat.authority <= 0)).toHaveLength(1);
+  const people = setup.seats.filter((seat) => seat.kind === "human");
+  expect(people.map(({ name }) => name.length)).toEqual([20, 20, 20, 20]);
+});
+
+test("no card is twice on a board", () => {
+  for (const [name, { game }] of demoBoards) {
+    const cards = [
+      ...game.players.flatMap(({ hand, inPlay, discard }) => [
+        ...(hand ?? []),
+        ...inPlay.map(({ id }) => id),
+        ...discard,
+      ]),
+      ...game.tradeRow.filter((card) => card !== null),
+    ];
+    const twice = cards.filter((card, i) => cards.indexOf(card) !== i);
+    expect({ name, twice }).toEqual({ name, twice: [] });
+  }
 });
 
 test("only the demo page uses the demo boards, so they never ship", () => {
