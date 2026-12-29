@@ -355,6 +355,13 @@
   --card-w: calc(11.7 * var(--u));
 }
 
+/* In place of a hand that may not be shown. */
+.board__playing {
+  align-self: center;
+  color: #b9c3da;
+  font-size: calc(2 * var(--u));
+}
+
 .board__main {
   grid-area: main;
   display: flex;

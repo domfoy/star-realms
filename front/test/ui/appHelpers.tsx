@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { StrictMode } from "react";
+import { Profiler, StrictMode } from "react";
 import type { PlayerId } from "../../src/engine";
 import { createMatch, type MatchState, type Seat } from "../../src/match/match";
-import { createSaveStore } from "../../src/match/saves";
+import { createSaveStore, type SaveStore } from "../../src/match/saves";
 import { App } from "../../src/ui/App";
 import { MemoryStorage, setupOf } from "../match/helpers";
 
@@ -12,21 +12,40 @@ export const AGAINST_COMPUTER: Seat[] = [
   { name: "Computer", kind: "computer" },
 ];
 
-/** The whole application, on its own storage unless one is given. */
+/**
+ * The whole application, on its own storage unless one is given. `onCommit` runs
+ * each time React has changed the document, even when it changes it again before
+ * the screen is painted, with the match as it was last saved or loaded.
+ */
 export function openApp(options: {
   storage?: MemoryStorage;
   seed?: number;
   computerDelayMs?: number;
   strict?: boolean;
+  onCommit?: (match: MatchState | null) => void;
 }) {
   const { storage = new MemoryStorage(), seed = 1, strict } = options;
-  const saves = storeOf(storage);
+  let latest: MatchState | null = null;
+  const store = storeOf(storage);
+  const saves: SaveStore = {
+    ...store,
+    save(match) {
+      latest = match;
+      return store.save(match);
+    },
+    load(id) {
+      latest = store.load(id);
+      return latest;
+    },
+  };
   const app = (
-    <App
-      saves={saves}
-      newSeed={() => seed}
-      computerDelayMs={options.computerDelayMs ?? 0}
-    />
+    <Profiler id="app" onRender={() => options.onCommit?.(latest)}>
+      <App
+        saves={saves}
+        newSeed={() => seed}
+        computerDelayMs={options.computerDelayMs ?? 0}
+      />
+    </Profiler>
   );
   const { unmount } = render(strict ? <StrictMode>{app}</StrictMode> : app);
   return { storage, saves, unmount, user: userEvent.setup() };

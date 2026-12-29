@@ -1,11 +1,12 @@
 import { Client } from "boardgame.io/client";
 import { Local } from "boardgame.io/multiplayer";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chooseAction } from "../ai/chooseAction";
 import type { Action, PlayerId } from "../engine";
 import { createMatchGame, isMatchView } from "./game";
 import { viewMatch, type MatchState, type MatchView } from "./match";
 import type { SaveStore } from "./saves";
+import { everyPersonOut, whatToShow, withoutHands, type Shown } from "./shown";
 
 /** What a player can do with the match on screen. */
 export interface BoardHandlers {
@@ -20,8 +21,9 @@ const REFUSAL_SHOWN_FOR = 3000;
 
 /**
  * Runs a match for one screen, from `initial` on: later values are ignored.
- * `view` belongs to the human playing the computer, otherwise to whoever must
- * act. It stays the same object until the match changes.
+ * `shown` says what may be on screen, and `view` is that player's view, without
+ * any hand unless it is their own. It stays the same object until the match or
+ * `shown` changes.
  */
 export function useMatch(
   initial: MatchState,
@@ -29,14 +31,27 @@ export function useMatch(
   { computerDelayMs = COMPUTER_DELAY }: { computerDelayMs?: number } = {},
 ): {
   view: MatchView;
+  shown: Shown;
   handlers: BoardHandlers;
+  /** A computer is playing. */
   busy: boolean;
+  /** Every person is out: the computers wait for `watch`. */
+  out: boolean;
+  /** The player of `shown` is in front of the screen. */
+  confirm(): void;
+  watch(): void;
   notSaved: boolean;
   refusal: string | null;
 } {
   const latest = useRef(initial);
   const table = useRef<Table | null>(null);
-  const [view, setView] = useState(() => firstView(initial));
+  // One per seat, all of the same position.
+  const [views, setViews] = useState(() =>
+    initial.setup.seats.map((_, seat) => viewMatch(initial, String(seat))),
+  );
+  // The last person who confirmed being in front of the screen.
+  const [present, setPresent] = useState<PlayerId | null>(null);
+  const [watching, setWatching] = useState(false);
   const [notSaved, setNotSaved] = useState(false);
   // An object, so that the same reason twice is shown for longer.
   const [refusal, setRefusal] = useState<{ reason: string } | null>(null);
@@ -45,6 +60,8 @@ export function useMatch(
     const save = () => setNotSaved(!saves.save(latest.current));
     // A new match is in the list at once.
     if (latest.current.actions.length === 0) save();
+    // Views come one seat after the other: they are only used once complete.
+    let arrived: MatchView[] = [];
     const opened = openTable(latest.current, {
       onChange: (match) => {
         latest.current = match;
@@ -55,7 +72,10 @@ export function useMatch(
         setRefusal({ reason });
       },
       onView: (seen) => {
-        if (seen.game.you === playerShown(seen)) setView(seen);
+        arrived.push(seen);
+        if (arrived.length < seen.setup.seats.length) return;
+        setViews(arrived);
+        arrived = [];
       },
     });
     table.current = opened;
@@ -71,7 +91,17 @@ export function useMatch(
     return () => clearTimeout(timer);
   }, [refusal]);
 
-  const busy = isComputerNext(view);
+  const shown = whatToShow(viewOf(views, "0"), present);
+  const { kind, player } = shown;
+  const view = useMemo(() => {
+    const own = viewOf(views, player);
+    return kind === "own" ? own : withoutHands(own);
+  }, [views, kind, player]);
+  const confirm = useCallback(() => setPresent(player), [player]);
+  const watch = useCallback(() => setWatching(true), []);
+
+  const out = !watching && everyPersonOut(view);
+  const busy = !out && isComputerNext(view);
   useEffect(() => {
     if (!busy) return;
     const timer = setTimeout(() => {
@@ -80,17 +110,26 @@ export function useMatch(
     return () => clearTimeout(timer);
   }, [busy, view, computerDelayMs]);
 
-  const { you } = view.game;
   const handlers = useMemo<BoardHandlers>(
     () => ({
-      act: (action) => void table.current?.send(you, "act", action),
-      undo: () => void table.current?.send(you, "undo"),
-      redo: () => void table.current?.send(you, "redo"),
+      act: (action) => void table.current?.send(player, "act", action),
+      undo: () => void table.current?.send(player, "undo"),
+      redo: () => void table.current?.send(player, "redo"),
     }),
-    [you],
+    [player],
   );
 
-  return { view, handlers, busy, notSaved, refusal: refusal?.reason ?? null };
+  return {
+    view,
+    shown,
+    handlers,
+    busy,
+    out,
+    confirm,
+    watch,
+    notSaved,
+    refusal: refusal?.reason ?? null,
+  };
 }
 
 /** A match being played through boardgame.io, with a client per seat. */
@@ -185,18 +224,10 @@ function playComputer(table: Table, player: PlayerId): void {
   [...endTurn, ...legal].some((action) => table.send(player, "act", action));
 }
 
-function firstView(match: MatchState): MatchView {
-  const anyone = viewMatch(match, "0");
-  return viewMatch(match, playerShown(anyone));
-}
-
-/** Whose view is on screen: the only human, or whoever must act. */
-function playerShown({ setup, game }: MatchView): PlayerId {
-  const humans = game.players.filter(
-    (_, seat) => setup.seats[seat]?.kind === "human",
-  );
-  const [only] = humans;
-  return only && humans.length === 1 ? only.id : game.waitingFor;
+function viewOf(views: MatchView[], player: PlayerId): MatchView {
+  const view = views.find(({ game }) => game.you === player);
+  if (!view) throw new Error(`No view of player ${player}`);
+  return view;
 }
 
 function isComputerNext({ setup, game }: MatchView): boolean {

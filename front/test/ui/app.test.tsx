@@ -424,6 +424,7 @@ test("a refused action is logged and explained for 3 seconds, and play goes on",
   const saves = storeOf(new MemoryStorage());
   const start = createMatch(setupOf());
   const { result, unmount } = renderHook(() => useMatch(start, saves));
+  flush(() => result.current.confirm());
   const before = result.current.view;
   flush(() => result.current.handlers.act({ type: "confirm" }));
   const reason = result.current.refusal;
@@ -450,6 +451,7 @@ test("the view is the same object until the match changes", () => {
   const { result, rerender } = renderHook(() => useMatch(start, saves), {
     wrapper: StrictMode,
   });
+  flush(() => result.current.confirm());
   const { view, handlers } = result.current;
   rerender();
   expect(result.current.view).toBe(view);
@@ -465,6 +467,7 @@ test("a refusal leaves the view alone, after an accepted action too", () => {
   const saves = storeOf(new MemoryStorage());
   const start = createMatch(setupOf());
   const { result } = renderHook(() => useMatch(start, saves));
+  flush(() => result.current.confirm());
   flush(() => result.current.handlers.act({ type: "playAll" }));
   const { view } = result.current;
   expect(view.canUndo).toBe(true);

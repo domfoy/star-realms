@@ -1,5 +1,4 @@
 import { useRef, useState, type MouseEvent } from "react";
-import type { PlayerId } from "../engine";
 import { createMatch, type MatchState } from "../match/match";
 import type { SaveStore } from "../match/saves";
 import { useMatch } from "../match/useMatch";
@@ -7,6 +6,7 @@ import { Board } from "./Board";
 import { namesOf } from "./describe";
 import { EndScreen } from "./EndScreen";
 import { ignoreHeldKey } from "./heldKeys";
+import { OutScreen } from "./OutScreen";
 import { PassScreen } from "./PassScreen";
 import { StartScreen } from "./StartScreen";
 import "./App.css";
@@ -80,22 +80,27 @@ function MatchScreen(props: {
   onNewGame(): void;
 }) {
   const { initial, saves, computerDelayMs, onNewGame } = props;
-  const { view, handlers, busy, notSaved, refusal } = useMatch(initial, saves, {
-    computerDelayMs,
-  });
+  const match = useMatch(initial, saves, { computerDelayMs });
+  const { view, shown, handlers, busy, notSaved, refusal } = match;
   const names = namesOf(view);
-  const { you, result } = view.game;
-  const shared = view.setup.seats.every((seat) => seat.kind === "human");
-  // With two people, who has said to be in front of the screen.
-  const [present, setPresent] = useState<PlayerId | null>(null);
+  const { result } = view.game;
+  const people = view.setup.seats.filter((seat) => seat.kind === "human");
 
-  const passing = shared && present !== you && !result;
   return (
     <>
-      {passing ? (
-        <PassScreen name={names[you] ?? ""} onReady={() => setPresent(you)} />
+      {shown.kind === "pass" ? (
+        <PassScreen name={names[shown.player] ?? ""} onReady={match.confirm} />
       ) : (
-        <Board {...{ view, handlers, busy, onNewGame }} />
+        // A board that showed a hand is not reused without it: nothing opened
+        // from that hand, such as an enlarged card, may stay for a moment more.
+        <Board key={shown.kind} {...{ view, handlers, busy, onNewGame }} />
+      )}
+      {match.out && (
+        <OutScreen
+          alone={people.length === 1}
+          onWatch={match.watch}
+          onNewGame={onNewGame}
+        />
       )}
       {result && (
         <EndScreen

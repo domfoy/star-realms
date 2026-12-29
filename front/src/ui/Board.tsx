@@ -42,7 +42,10 @@ const BASE_ROWS = 3;
 
 const isBase = (card: InPlayCard) => defOf(card.id).type === "base";
 
-/** The table, seen by `view.game.you`. `busy`: the computer is playing. */
+/**
+ * The table, seen by `view.game.you`, whose hand is null when it may not be
+ * shown. `busy`: the computer is playing.
+ */
 export function Board(props: {
   view: MatchView;
   handlers: BoardHandlers;
@@ -243,6 +246,9 @@ export function Board(props: {
             <CardFace card={card} size="medium" sideways {...offered(card)} />
           </div>
         ))}
+        {you?.hand === null && !game.result && (
+          <p className="board__playing">{names[game.waitingFor]} is playing</p>
+        )}
       </section>
       <div className="board__main">
         {mainButton && mainAction && (
