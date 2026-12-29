@@ -25,6 +25,7 @@ import {
   playBoard,
   showBoard,
   showView,
+  threeTurns,
 } from "./helpers";
 
 afterEach(() => {
@@ -457,23 +458,6 @@ test("the log says who is out", async () => {
   await user.click(button("Menu"));
   expect(within(screen.getByRole("log")).getByText("Bob is out")).toBeTruthy();
 });
-
-/** Ann's turn 1, Bob's turn 2, then Ann's turn 3 with a Scout played. */
-function threeTurns(): MatchState {
-  const state = game({
-    hand: ["cutter"],
-    deck: ["scout", "scout", "scout", "scout", "scout"],
-    enemyHand: ["ram"],
-  });
-  return play(
-    matchOf(state),
-    { type: "playCard", card: "cutter#1" },
-    { type: "endTurn" },
-    { type: "playCard", card: "ram#1" },
-    { type: "endTurn" },
-    { type: "playCard", card: "scout#1" },
-  );
-}
 
 /** The texts of the log, headings included. */
 const logTexts = () =>

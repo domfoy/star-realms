@@ -15,7 +15,8 @@ import {
 } from "../../src/match/match";
 import { Board } from "../../src/ui/Board";
 import { useDisplay } from "../../src/ui/display";
-import { seatsOf, setupOf } from "../match/helpers";
+import { game } from "../engine/helpers";
+import { play, seatsOf, setupOf } from "../match/helpers";
 
 /** Ann ("0") and Bob ("1") at a table: the board one of them sees. */
 export function showBoard(
@@ -62,6 +63,23 @@ export function matchOf(state: GameState): MatchState {
 export function tableOf(state: GameState, seats: string): MatchState {
   const setup = setupOf({ mode: "freeForAll", seats: seatsOf(seats) });
   return { ...createMatch(setup), state };
+}
+
+/** Ann's turn 1, Bob's turn 2, then Ann's turn 3 with a Scout played. */
+export function threeTurns(): MatchState {
+  const state = game({
+    hand: ["cutter"],
+    deck: ["scout", "scout", "scout", "scout", "scout"],
+    enemyHand: ["ram"],
+  });
+  return play(
+    matchOf(state),
+    { type: "playCard", card: "cutter#1" },
+    { type: "endTurn" },
+    { type: "playCard", card: "ram#1" },
+    { type: "endTurn" },
+    { type: "playCard", card: "scout#1" },
+  );
 }
 
 /** Ann's board on a real match: what she clicks happens. */
