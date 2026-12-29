@@ -65,6 +65,11 @@ Contents:
   [useSendOnce.ts](../front/src/ui/useSendOnce.ts) drops it. Any new button whose action changes in place needs the same
   care. With several opponents, the second click on "Attack …" is let through on purpose: the first one only shows the
   amount.
+- **The history has no backdrop**, so that the cards beside it can still be enlarged. A click outside it is caught by
+  `onClickCapture` in [Board.tsx](../front/src/ui/Board.tsx): it closes the panel and does nothing else. The second click
+  of a double click is dropped as well, or it would play the card underneath.
+- **Card names in the history carry copy number 0**, as in `scout#0`. Real copies count from 1. So an enlarged card
+  works, no floating label takes the name for a card on the table, and nobody can follow one copy into a hand.
 - **Do not size anything with `vh`.** Use `--u` and `--vh` from [Screen.css](../front/src/ui/Screen.css).
 - **`crypto.randomUUID` does not exist on plain http**, except on localhost. Opening the game from a phone on the home
   network is such a case, so match IDs come from `crypto.getRandomValues`.
@@ -181,7 +186,7 @@ They are in [Free-for-all: good to know](good-to-know-ffa.md). The first one to 
 
 ## 8. How it was tested
 
-- **1153 automatic tests** take about 90 seconds. They include whole random games, the computer playing itself, and ten
+- **1207 automatic tests** take about two minutes. They include whole random games, the computer playing itself, and ten
   free-for-alls played on screen to check that nobody sees another hand. Those ten are the slowest, so they are in two
   files, which run side by side.
 - **Full games in Chrome**, on the development server and on the production build. For free-for-all, a script played one

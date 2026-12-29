@@ -56,6 +56,15 @@ fully inside the window; each hand card can be clicked on its visible part.
 Do the same with several opponents, on `?board=three`, `?board=six` and
 `?board=sixCrowded`, which has the longest names; on the last two, also after a
 click on "Attack …", which shows `−` and `+`.
+
+Then click "History" on `?board=history` and `?board=sixHistory`, at both sizes:
+
+- "Menu" and "History" cover neither each other nor a card or a name;
+- everyone's authority, the trade and combat, and the main button stay visible
+  beside the panel;
+- the heading of a turn stays in view while its lines scroll;
+- a card enlarged from its name is whole, and does not cover that name.
+
 An unknown name, as in `/demo.html?board=list`, lists all the boards. This page
 is not part of the build.
 

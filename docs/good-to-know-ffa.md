@@ -21,6 +21,9 @@ Contents:
 
 - **The owner has not played it yet**: one game against computers only, and one with at least two people. This is the
   last "done when" item of the design.
+- **The owner has not used the history in a real game yet**, in 1v1 or free-for-all: open it, and see if it has what you
+  were looking for. This is the last "done when" item of
+  [its design](superpowers/specs/2026-12-29-history-panel-design.md).
 - **It has not been seen on a real phone.** It matters more than in 1v1: six players leave very little free space.
 - **Nobody has seen a person win in a browser.** The scripts that played full games there always lost.
 
