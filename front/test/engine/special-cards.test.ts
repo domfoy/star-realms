@@ -134,7 +134,12 @@ test("Blob Carrier takes any ship for free onto the deck", () => {
   const pick: Action = { type: "pickCards", cards: ["flagship#1"] };
   expect(applyAction(s1, "0", pick)).toMatchObject({
     events: [
-      { type: "acquired", player: "0", card: "flagship#1" },
+      {
+        type: "acquired",
+        player: "0",
+        card: "flagship#1",
+        terms: { freeWith: "blobCarrier#1" },
+      },
       { type: "movedToDeck", player: "0", card: "flagship#1" },
     ],
   });

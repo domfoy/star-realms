@@ -7,7 +7,11 @@ import type {
   InPlayCard,
   PlayerId,
   PlayerState,
+  ScrapOrigin,
 } from "./types";
+
+type Acquired = Extract<GameEvent, { type: "acquired" }>;
+type BaseDestroyed = Extract<GameEvent, { type: "baseDestroyed" }>;
 
 // Every function here changes the state it is given. `applyAction` hands them
 // a clone, so callers of the engine never see that.
@@ -90,11 +94,12 @@ export function acquireCard(
   playerId: PlayerId,
   card: CardId,
   to: "deck" | "discard",
+  terms: Acquired["terms"],
   events: GameEvent[],
 ): void {
   takeFromOffer(state, card);
   playerOf(state, playerId).discard.push(card);
-  events.push({ type: "acquired", player: playerId, card });
+  events.push({ type: "acquired", player: playerId, card, terms });
   if (to === "deck") moveToDeck(state, playerId, card, events);
 }
 
@@ -130,27 +135,34 @@ export function discardCards(
 export function destroyBase(
   state: GameState,
   card: CardId,
+  cause: Pick<BaseDestroyed, "by" | "using">,
   events: GameEvent[],
 ): void {
   const owner = state.players.find((p) => p.inPlay.some((c) => c.id === card));
   if (!owner) throw new Error(`Not in play: ${card}`);
   owner.inPlay = owner.inPlay.filter((c) => c.id !== card);
   owner.discard.push(card);
-  events.push({ type: "baseDestroyed", player: owner.id, card });
+  events.push({ type: "baseDestroyed", player: owner.id, card, ...cause });
 }
 
-/**
- * Scraps a card the caller has taken out of its place. An Explorer returns to
- * the Explorer pile instead of the scrap heap.
- */
+/** Scraps a card the caller has taken out of its place. */
 export function scrapCard(
   state: GameState,
   playerId: PlayerId,
   card: CardId,
+  cause: { from: ScrapOrigin; source: CardId | null },
   events: GameEvent[],
 ): void {
+  putInScrapHeap(state, card);
+  events.push({ type: "scrapped", player: playerId, card, ...cause });
+}
+
+/**
+ * The same without an event. An Explorer returns to the Explorer pile instead
+ * of the scrap heap.
+ */
+export function putInScrapHeap(state: GameState, card: CardId): void {
   const pile =
     defOf(card).id === "explorer" ? state.explorers : state.scrapHeap;
   pile.push(card);
-  events.push({ type: "scrapped", player: playerId, card });
 }

@@ -141,25 +141,62 @@ export type Action =
   | { type: "pickPlayer"; player: PlayerId }
   | { type: "pickDestination"; to: "deck" | "discard" };
 
+/** Where a scrapped card was. */
+export type ScrapOrigin = "hand" | "discard" | "tradeRow" | "inPlay";
+
+/** What happened, and why. All players read the same events: nothing hidden may be named. */
 export type GameEvent =
-  | { type: "turnStarted" | "shuffled"; player: PlayerId }
+  | { type: "turnStarted"; player: PlayerId }
+  | { type: "shuffled"; player: PlayerId }
   | { type: "drew"; player: PlayerId; count: number } // never says which cards
+  | { type: "played" | "discarded"; player: PlayerId; card: CardId }
   | {
-      type: "played" | "acquired" | "scrapped" | "discarded" | "baseDestroyed";
+      type: "acquired";
       player: PlayerId;
       card: CardId;
+      terms: { paid: number } | { freeWith: CardId };
+    }
+  | {
+      type: "scrapped";
+      player: PlayerId;
+      card: CardId;
+      from: ScrapOrigin;
+      source: CardId | null; // null: by its own ability
+    }
+  | {
+      type: "baseDestroyed";
+      player: PlayerId; // the owner
+      card: CardId;
+      by: PlayerId;
+      using: { combat: number } | { card: CardId };
     }
   | {
       type: "gained";
       player: PlayerId;
       source: CardId;
-      resource: "trade" | "combat" | "authority";
+      resource: "trade" | "combat";
       amount: number;
+    }
+  | {
+      type: "gained";
+      player: PlayerId;
+      source: CardId;
+      resource: "authority";
+      amount: number;
+      before: number;
+      after: number;
     }
   | { type: "movedToDeck"; player: PlayerId; card: CardId } // on top, once acquired
   | { type: "copied"; player: PlayerId; card: CardId; copyOf: string } // a def id
-  | { type: "attacked"; player: PlayerId; target: PlayerId; amount: number }
-  | { type: "mustDiscard"; player: PlayerId }
+  | {
+      type: "attacked";
+      player: PlayerId;
+      target: PlayerId;
+      amount: number;
+      before: number; // the target's authority
+      after: number; // never below 0
+    }
+  | { type: "mustDiscard"; player: PlayerId; by: PlayerId; source: CardId }
   | { type: "eliminated"; player: PlayerId }
   | { type: "won"; players: PlayerId[] };
 

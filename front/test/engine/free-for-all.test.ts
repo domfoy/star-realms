@@ -123,7 +123,14 @@ test("a player at 0 is out: all their cards leave, Explorers to their own pile",
   expect(s.explorers).toHaveLength(s0.explorers.length + 1);
   expect(allCards(s).sort()).toEqual(cards);
   expect(events).toEqual([
-    { type: "attacked", player: "0", target: "1", amount: 5 },
+    {
+      type: "attacked",
+      player: "0",
+      target: "1",
+      amount: 5,
+      before: 5,
+      after: 0,
+    },
     { type: "eliminated", player: "1" },
   ]);
   expect(s.turn.active).toBe("0");
@@ -192,7 +199,14 @@ test("the last one left wins, after the cards of the other are scrapped", () => 
   expect(player(s, "2")).toMatchObject({ hand: [], inPlay: [] });
   expect(s.scrapHeap).toEqual(["scout#1", "blobWheel#1"]);
   expect(events).toEqual([
-    { type: "attacked", player: "0", target: "2", amount: 5 },
+    {
+      type: "attacked",
+      player: "0",
+      target: "2",
+      amount: 5,
+      before: 5,
+      after: 0,
+    },
     { type: "eliminated", player: "2" },
     { type: "won", players: ["0"] },
   ]);

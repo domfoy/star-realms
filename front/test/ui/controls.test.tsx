@@ -384,11 +384,29 @@ test.each([
   [{ type: "drew", player: "0", count: 1 }, "Ann drew a card"],
   [{ type: "drew", player: "0", count: 2 }, "Ann drew 2 cards"],
   [{ type: "played", player: "0", card: "cutter#1" }, "Ann played Cutter"],
-  [{ type: "acquired", player: "1", card: "ram#1" }, "Bob acquired Ram"],
-  [{ type: "scrapped", player: "0", card: "viper#1" }, "Ann scrapped Viper"],
+  [
+    { type: "acquired", player: "1", card: "ram#1", terms: { paid: 3 } },
+    "Bob acquired Ram",
+  ],
+  [
+    {
+      type: "scrapped",
+      player: "0",
+      card: "viper#1",
+      from: "hand",
+      source: "tradeBot#1",
+    },
+    "Ann scrapped Viper",
+  ],
   [{ type: "discarded", player: "0", card: "scout#1" }, "Ann discarded Scout"],
   [
-    { type: "baseDestroyed", player: "1", card: "theHive#1" },
+    {
+      type: "baseDestroyed",
+      player: "1",
+      card: "theHive#1",
+      by: "0",
+      using: { combat: 5 },
+    },
     "Bob's The Hive was destroyed",
   ],
   [
@@ -398,6 +416,8 @@ test.each([
       source: "cutter#1",
       resource: "authority",
       amount: 4,
+      before: 50,
+      after: 54,
     },
     "Ann gained 4 authority from Cutter",
   ],
@@ -410,10 +430,20 @@ test.each([
     "Ann's Stealth Needle copied Ram",
   ],
   [
-    { type: "attacked", player: "0", target: "1", amount: 5 },
+    {
+      type: "attacked",
+      player: "0",
+      target: "1",
+      amount: 5,
+      before: 50,
+      after: 45,
+    },
     "Ann attacked Bob for 5",
   ],
-  [{ type: "mustDiscard", player: "1" }, "Bob must discard a card"],
+  [
+    { type: "mustDiscard", player: "1", by: "0", source: "corvette#1" },
+    "Bob must discard a card",
+  ],
   [{ type: "won", players: ["0"] }, "Ann won the game"],
   [{ type: "won", players: ["0", "1"] }, "Ann and Bob won the game"],
 ] satisfies [GameEvent, string][])("the log says %j as: %s", (event, text) => {

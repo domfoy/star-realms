@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { z } from "zod";
 import {
   createMatch,
   redo,
@@ -260,6 +262,26 @@ test("a save without a mode opens as 1v1", () => {
   const redone = accepted(redo(loaded, "0"));
   expect(redone.state).toEqual(
     play(played, { type: "acquire", card: "ram#2" }).state,
+  );
+});
+
+test("a save made before the history opens with its details", () => {
+  const { key, text } = z
+    .object({ key: z.string(), text: z.string() })
+    .parse(
+      JSON.parse(readFileSync("test/match/save-before-history.json", "utf8")),
+    );
+  const storage = new MemoryStorage();
+  storage.setItem(key, text);
+  const loaded = createSaveStore(storage, NOON).load("old");
+  const events = loaded?.log.map(({ event }) => event) ?? [];
+  const acquired = events.filter(({ type }) => type === "acquired");
+  const attacked = events.filter(({ type }) => type === "attacked");
+  expect(acquired).toHaveLength(26);
+  expect(acquired.every((event) => "terms" in event)).toBe(true);
+  expect(attacked).toHaveLength(13);
+  expect(attacked.every((event) => "before" in event && "after" in event)).toBe(
+    true,
   );
 });
 

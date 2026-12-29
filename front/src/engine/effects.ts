@@ -155,16 +155,39 @@ function resolve(
   switch (effect.kind) {
     case "gainTrade":
       playerOf(state, player).trade += effect.amount;
-      events.push(gained(queued, "trade", effect.amount));
+      events.push({
+        type: "gained",
+        player,
+        source,
+        resource: "trade",
+        amount: effect.amount,
+      });
       return;
     case "gainCombat":
       playerOf(state, player).combat += effect.amount;
-      events.push(gained(queued, "combat", effect.amount));
+      events.push({
+        type: "gained",
+        player,
+        source,
+        resource: "combat",
+        amount: effect.amount,
+      });
       return;
-    case "gainAuthority":
-      sideOf(state, player).authority += effect.amount;
-      events.push(gained(queued, "authority", effect.amount));
+    case "gainAuthority": {
+      const side = sideOf(state, player);
+      const before = side.authority;
+      side.authority += effect.amount;
+      events.push({
+        type: "gained",
+        player,
+        source,
+        resource: "authority",
+        amount: effect.amount,
+        before,
+        after: side.authority,
+      });
       return;
+    }
     case "draw":
       drawCards(state, player, effect.amount, events);
       return;
@@ -176,7 +199,8 @@ function resolve(
       const opponents = rulesOf(state.mode).attackTargets(state, player);
       const [target, ...others] = opponents;
       if (target === undefined) skip(state, queued);
-      else if (others.length === 0) mustDiscard(state, target, events);
+      else if (others.length === 0)
+        mustDiscard(state, target, { by: player, source }, events);
       else
         ask(state, queued, {
           ...askedBy(queued),
@@ -303,10 +327,11 @@ function cardsIn(state: GameState, player: PlayerId, zone: Zone): CardId[] {
 export function mustDiscard(
   state: GameState,
   target: PlayerId,
+  cause: { by: PlayerId; source: CardId },
   events: GameEvent[],
 ): void {
   playerOf(state, target).pendingDiscards += 1;
-  events.push({ type: "mustDiscard", player: target });
+  events.push({ type: "mustDiscard", player: target, ...cause });
 }
 
 /** Puts `effects` at the front of the queue, in the place of `queued`. */
@@ -322,14 +347,6 @@ export function replaceWith(
       first: queued.first && index === 0,
     })),
   );
-}
-
-function gained(
-  { player, source }: QueuedEffect,
-  resource: "trade" | "combat" | "authority",
-  amount: number,
-): GameEvent {
-  return { type: "gained", player, source, resource, amount };
 }
 
 function countBases(state: GameState, player: PlayerId): number {

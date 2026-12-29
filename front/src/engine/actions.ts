@@ -128,7 +128,7 @@ function useAbility(
   if (ability === "scrap") {
     // The card leaves play before its effects resolve.
     player.inPlay = player.inPlay.filter((c) => c !== inPlay);
-    scrapCard(state, playerId, card, events);
+    scrapCard(state, playerId, card, { from: "inPlay", source: null }, events);
   }
   // "Play all" does not offer again what the player has opened.
   if (ability === "primary") inPlay.offered = true;
@@ -147,7 +147,7 @@ function buy(
   const { cost } = defOf(card);
   if (player.trade < cost) return "Not enough trade";
   player.trade -= cost;
-  acquireCard(state, playerId, card, "discard", events);
+  acquireCard(state, playerId, card, "discard", { paid: cost }, events);
   if (state.turn.nextShipToTop > 0 && isShip(card))
     state.choice = {
       kind: "destination",
@@ -177,8 +177,17 @@ function attackPlayer(
   if (amount > player.combat) return "Not enough combat";
   player.combat -= amount;
   const side = sideOf(state, target);
+  const before = side.authority;
   side.authority -= amount;
-  events.push({ type: "attacked", player: playerId, target, amount });
+  const after = Math.max(0, side.authority);
+  events.push({
+    type: "attacked",
+    player: playerId,
+    target,
+    amount,
+    before,
+    after,
+  });
   if (side.authority <= 0) rules.defeated(state, target, events);
   const winners = rules.winners(state);
   if (winners) {
@@ -205,7 +214,8 @@ function attackBase(
   const { defense } = defOf(card);
   if (player.combat < defense) return "Not enough combat";
   player.combat -= defense;
-  destroyBase(state, card, events);
+  const cause = { by: playerId, using: { combat: defense } };
+  destroyBase(state, card, cause, events);
   return null;
 }
 

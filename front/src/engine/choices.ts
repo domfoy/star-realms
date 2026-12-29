@@ -7,7 +7,9 @@ import type {
   Choice,
   GameEvent,
   GameState,
+  PlayerId,
   QueuedEffect,
+  ScrapOrigin,
 } from "./types";
 import {
   acquireCard,
@@ -60,8 +62,8 @@ export function answer(
   if (choice.kind === "pickPlayer" && action.type === "pickPlayer") {
     if (!choice.eligible.includes(action.player))
       return "This player cannot be picked";
-    takeAsked(state);
-    mustDiscard(state, action.player, events);
+    const { player: by, source } = takeAsked(state);
+    mustDiscard(state, action.player, { by, source }, events);
     return null;
   }
   if (choice.kind === "destination" && action.type === "pickDestination") {
@@ -95,11 +97,24 @@ function pickCards(
       scrapPicked(state, asked, cards, events);
       return;
     case "destroyBase":
-      for (const card of cards) destroyBase(state, card, events);
+      for (const card of cards)
+        destroyBase(
+          state,
+          card,
+          { by: player, using: { card: asked.source } },
+          events,
+        );
       return;
     case "acquireFree":
       for (const card of cards)
-        acquireCard(state, player, card, "deck", events);
+        acquireCard(
+          state,
+          player,
+          card,
+          "deck",
+          { freeWith: asked.source },
+          events,
+        );
       return;
     case "discard":
       discardCards(state, player, cards, events);
@@ -158,15 +173,26 @@ function scrapPicked(
   cards: CardId[],
   events: GameEvent[],
 ): void {
-  const { hand, discard } = playerOf(state, asked.player);
+  const { player, source, effect } = asked;
   for (const card of cards) {
-    if (!removeFrom(hand, card) && !removeFrom(discard, card))
-      takeFromOffer(state, card);
-    scrapCard(state, asked.player, card, events);
+    const from = takeToScrap(state, player, card);
+    scrapCard(state, player, card, { from, source }, events);
   }
-  const { effect } = asked;
   if (effect.kind === "scrapCards" && effect.drawPerCard)
     drawAsMany(state, asked, cards);
+}
+
+/** Takes a card out of its place, and says which it was. */
+function takeToScrap(
+  state: GameState,
+  player: PlayerId,
+  card: CardId,
+): ScrapOrigin {
+  const { hand, discard } = playerOf(state, player);
+  if (removeFrom(hand, card)) return "hand";
+  if (removeFrom(discard, card)) return "discard";
+  takeFromOffer(state, card);
+  return "tradeRow";
 }
 
 /** Queues a draw of one card for each card picked. */

@@ -49,7 +49,7 @@ test("destroying a base costs its defense and sends it to its owner's discard pi
   const result = applyAction(s0, "0", { type: "attackBase", card });
   expect(result).toMatchObject({
     ok: true,
-    events: [{ type: "baseDestroyed", player: "1", card }],
+    events: [{ type: "baseDestroyed", player: "1", card, by: "0" }],
   });
   const s = act(s0, { type: "attackBase", card });
   expect(player(s, "0").combat).toBe(2);
@@ -121,7 +121,7 @@ test("the winning attack reports the attack, then the winner", () => {
     applyAction(s, "0", { type: "attackPlayer", target: "1", amount: 50 }),
   ).toMatchObject({
     events: [
-      { type: "attacked", player: "0", target: "1", amount: 50 },
+      { type: "attacked", player: "0", target: "1", amount: 50, after: 0 },
       { type: "won", players: ["0"] },
     ],
   });

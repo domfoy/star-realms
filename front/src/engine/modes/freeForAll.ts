@@ -1,5 +1,5 @@
 import type { ModeRules } from "../types";
-import { playerOf, scrapCard } from "../zones";
+import { playerOf, putInScrapHeap } from "../zones";
 import { everyoneForThemselves, sidesOfOne } from "./shared";
 
 /** The first player draws 3 cards, the second 4, everyone else this many. */
@@ -42,8 +42,8 @@ export const freeForAll: ModeRules = {
     loser.discard = [];
     loser.inPlay = [];
     loser.pendingDiscards = 0;
-    // The log does not name these cards: their events are thrown away.
-    for (const card of cards) scrapCard(state, player, card, []);
+    // Without events: the log does not name these cards.
+    for (const card of cards) putInScrapHeap(state, card);
     events.push({ type: "eliminated", player });
   },
 };

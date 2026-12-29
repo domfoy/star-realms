@@ -88,7 +88,13 @@ test("a scrap from hand and discard pile lists the hand first", () => {
   });
   const pick: Action = { type: "pickCards", cards: ["scout#1"] };
   expect(eventsOf(s1, pick)).toEqual([
-    { type: "scrapped", player: "0", card: "scout#1" },
+    {
+      type: "scrapped",
+      player: "0",
+      card: "scout#1",
+      from: "discard",
+      source: "missileBot#1",
+    },
   ]);
   const s2 = act(s1, pick);
   expect(player(s2, "0")).toMatchObject({
@@ -525,6 +531,8 @@ test("the only opponent is picked automatically to discard", () => {
   expect(eventsOf(s0, play)).toContainEqual({
     type: "mustDiscard",
     player: "1",
+    by: "0",
+    source: "imperialFighter#1",
   });
   const s = act(s0, play);
   expect(s.choice).toBeNull();
