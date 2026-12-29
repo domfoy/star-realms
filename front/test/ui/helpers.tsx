@@ -112,8 +112,8 @@ export function playBoard(start: MatchState) {
   return { sent, user: userEvent.setup() };
 }
 
-/** The buttons that are always there: menu, undo, redo and discard piles. */
-const ALWAYS_THERE = /^(Menu|Undo|Redo|.*, show all)$/;
+/** The buttons that are always there: menu, history, undo, redo and discard piles. */
+const ALWAYS_THERE = /^(Menu|History|Undo|Redo|.*, show all)$/;
 
 /** Everything else that can be clicked. */
 export function clickable(): HTMLElement[] {

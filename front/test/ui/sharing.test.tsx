@@ -210,6 +210,26 @@ test.each([false, true])(
   },
 );
 
+test("the history closes when the table gives way to a hand", () => {
+  const { match } = position("hhc", (m) => startsTurn(m, "1"));
+  const { tick, handsSeen } = resume(match);
+  const history = () => screen.queryByRole("dialog", { name: "History" });
+  fireEvent.click(button("Show my hand"));
+  endTurn(handsSeen);
+  expect(textOf("Your hand")).toBe("Computer 1 is playing");
+  fireEvent.click(button("History"));
+  letPlay(
+    tick,
+    () => passingTo("Ann") !== null,
+    () => expect(history()).not.toBeNull(),
+  );
+  expect(history()).toBeNull();
+  // The whole history was on screen: it gave no card of a hand away.
+  expect(handsSeen()).toEqual([]);
+  fireEvent.click(button("Show my hand"));
+  expect(history()).toBeNull();
+});
+
 test("an enlarged card of the hand does not outlive the turn", () => {
   // Bob's turn: a card he keeps is shuffled, then drawn into his next hand.
   const drawnAgain = (match: MatchState) => {

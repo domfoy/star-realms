@@ -57,14 +57,20 @@
   align-self: end;
 }
 
-/* Undo and the menu stay within reach over a choice. */
-.board__menu {
+/* Undo, the menu and the history stay within reach over a choice. */
+.board__menu,
+.board__history {
   position: absolute;
   z-index: 11;
   top: calc(0.9 * var(--u));
   left: calc(0.9 * var(--u));
   width: calc(8.6 * var(--u));
   padding: 0;
+}
+
+/* Right under the menu, which is as high as any button: see Screen.css. */
+.board__history {
+  top: calc(1.4 * var(--u) + max(3.6 * var(--u), 34px));
 }
 
 .board__undo {

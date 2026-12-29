@@ -1,0 +1,145 @@
+/* Over the left of the board: authority, the pools and the main button stay in
+   view. Nothing covers the rest of the board, whose cards can be enlarged. */
+.history {
+  position: absolute;
+  z-index: 20;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: max(calc(34 * var(--u)), 300px);
+  border-right: calc(0.3 * var(--u)) solid #8c9ac0;
+  background: #0b0f1b;
+  box-shadow: 0 0 calc(3 * var(--u)) calc(0.6 * var(--u)) #000;
+}
+
+.history:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .history {
+    animation: history-in 150ms ease-out;
+  }
+
+  @keyframes history-in {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+}
+
+.history__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(0.9 * var(--u)) calc(1.2 * var(--u));
+}
+
+.history__header h2 {
+  font-size: max(calc(1.9 * var(--u)), 16px);
+}
+
+.history__list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 0 calc(1.2 * var(--u)) 1em;
+  overflow-y: auto;
+  background: #121a30;
+  font-size: max(calc(1.25 * var(--u)), 13px);
+  line-height: 1.45;
+}
+
+.history__list:focus-visible {
+  outline: calc(0.2 * var(--u)) solid #ffe45c;
+  outline-offset: calc(-0.2 * var(--u));
+}
+
+.history__list section {
+  padding-bottom: 0.6em;
+}
+
+.history__list p {
+  padding: 0.16em 0;
+  overflow-wrap: anywhere;
+}
+
+/* In view as long as its turn is. */
+.history .history__turn {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  gap: 0.6em;
+  justify-content: space-between;
+  margin: 0 calc(-1.2 * var(--u));
+  padding: 0.35em calc(1.2 * var(--u));
+  background: #1c2848;
+  font-size: inherit;
+}
+
+.history__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.history__number {
+  flex: none;
+  color: #b9c3da;
+  font-weight: 400;
+}
+
+.history__news {
+  display: flex;
+  gap: 0.7em;
+  align-items: center;
+  padding: 0.6em 0;
+  color: #ffe45c;
+  font-size: inherit;
+}
+
+.history__news::before,
+.history__news::after {
+  flex: 1;
+  border-top: 2px solid #ffe45c;
+  content: "";
+}
+
+.history__drew,
+.history__shuffled,
+.history__change {
+  color: #b9c3da;
+}
+
+.history__attacked,
+.history__baseDestroyed,
+.history__eliminated {
+  color: #ff9c92;
+}
+
+.history__card {
+  color: #fff;
+  cursor: help;
+  font-weight: 600;
+  text-decoration: underline dotted #8c9ac0 1px;
+  text-underline-offset: 0.2em;
+}
+
+.history__change {
+  white-space: nowrap;
+}
+
+.history__gain {
+  display: inline-flex;
+  gap: 0.35em;
+  align-items: center;
+  margin-left: 0.5em;
+  vertical-align: middle;
+}
+
+.history__gain .icon {
+  width: max(calc(1.7 * var(--u)), 18px);
+  height: max(calc(1.7 * var(--u)), 18px);
+}

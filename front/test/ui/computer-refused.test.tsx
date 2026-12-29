@@ -40,8 +40,10 @@ test("a computer whose every action is refused stops, and the page still works",
   expect(refused).toHaveBeenCalledTimes(tries);
 
   expect(mainButton()).toBeNull();
-  fireEvent.click(button("Menu"));
+  fireEvent.click(button("History"));
   expect(screen.getByRole("log")).toBeTruthy();
+  fireEvent.click(button("Close"));
+  fireEvent.click(button("Menu"));
   fireEvent.click(button("New game"));
   expect(button("Two players")).toBeTruthy();
 });

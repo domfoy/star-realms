@@ -7,7 +7,7 @@ import {
   type HistoryLine,
   type LineEvent,
   type Part,
-} from "../../src/ui/history";
+} from "../../src/ui/historyOf";
 import { game } from "../engine/helpers";
 import { accepted, play } from "../match/helpers";
 import { matchOf, threeTurns } from "./helpers";

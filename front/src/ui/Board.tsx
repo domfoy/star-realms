@@ -17,6 +17,7 @@ import { ChoicePanel } from "./ChoicePanel";
 import { namesOf } from "./describe";
 import { hasSeveralOpponents, opponentsInOrder } from "./display";
 import { REPEATS } from "./heldKeys";
+import { History } from "./History";
 import { Labels } from "./Labels";
 import { MainArea } from "./MainArea";
 import { MainButton } from "./MainButton";
@@ -66,7 +67,7 @@ export function Board(props: {
   const facing = previewed ?? opponents.find((p) => p.id === display);
   const isPreview = facing !== undefined && facing.id !== display;
 
-  const [open, setOpen] = useState<"menu" | PlayerId | null>(null);
+  const [open, setOpen] = useState<"menu" | "history" | PlayerId | null>(null);
   const opened = players.find((p) => p.id === open);
   // A card's ability menu closes once the legal actions it was opened for change.
   const [menuOf, setMenuOf] = useState<{ card: CardId; legal: string } | null>(
@@ -75,8 +76,14 @@ export function Board(props: {
   const abilitiesOf =
     menuOf?.legal === JSON.stringify(legal) ? menuOf.card : null;
   const position = JSON.stringify([game, view.log.length]);
-  const { send, sendInSeries, sendFromMainButton, mayOpen, dropSecondClick } =
-    useSendOnce(position);
+  const {
+    send,
+    sendInSeries,
+    sendFromMainButton,
+    mayOpen,
+    guardSecondClick,
+    dropSecondClick,
+  } = useSendOnce(position);
   const picking = usePicking(choice, position);
   const { handlers: zoomHandlers, endsLongPress, zoom } = useCardZoom();
   const act = (action: Action) => send(() => handlers.act(action));
@@ -92,9 +99,18 @@ export function Board(props: {
 
   useUndoKeys({ enabled: !windowOpen, canUndo, canRedo, undo, redo });
 
+  const closeHistory = () => {
+    setOpen(null);
+    guardSecondClick();
+  };
+
   const onClickCapture = (event: MouseEvent) => {
     if (endsLongPress()) event.stopPropagation();
-    else dropSecondClick(event);
+    else if (open === "history" && !isInHistory(event.target)) {
+      event.stopPropagation();
+      // Not the second click of the double click that has just opened it.
+      if (event.detail <= 1) closeHistory();
+    } else dropSecondClick(event);
   };
 
   /** A card outside play: a click can only do one thing. */
@@ -155,6 +171,13 @@ export function Board(props: {
         onClick={() => setOpen("menu")}
       >
         Menu
+      </button>
+      <button
+        type="button"
+        className="button board__history"
+        onClick={() => setOpen("history")}
+      >
+        History
       </button>
       <div
         className={isPreview ? "board__top board__top--preview" : "board__top"}
@@ -270,6 +293,7 @@ export function Board(props: {
           }}
         />
       )}
+      {open === "history" && <History view={view} onClose={closeHistory} />}
       {opened && (
         <PileWindow
           title={`${opened === you ? "Your" : `${nameOf(opened)}'s`} discard pile`}
@@ -281,6 +305,10 @@ export function Board(props: {
       <p className="board__turn-phone">Turn your phone</p>
     </main>
   );
+}
+
+function isInHistory(target: EventTarget): boolean {
+  return target instanceof Element && target.closest(".history") !== null;
 }
 
 /** Rows of two; beyond three rows, longer ones whose cards overlap. */

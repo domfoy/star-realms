@@ -37,15 +37,15 @@
 }
 
 .menu {
-  display: grid;
+  display: flex;
   flex: 1;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  gap: calc(1.6 * var(--u));
+  flex-direction: column;
   min-height: 0;
 }
 
 .menu__part {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: calc(0.6 * var(--u));
   min-height: 0;
@@ -80,7 +80,6 @@
   --card-w: calc(9.4 * var(--u));
 }
 
-.card-list:focus-visible,
-.game-log:focus-visible {
+.card-list:focus-visible {
   outline: calc(0.2 * var(--u)) solid #ffe45c;
 }

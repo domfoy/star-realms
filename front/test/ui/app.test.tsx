@@ -170,9 +170,12 @@ test("the computer plays its turn by itself, without a pass screen", async () =>
   expect(screen.queryByText(/^Pass to/)).toBeNull();
   expect(screen.getByRole("group", { name: /^Ana: / })).toBeTruthy();
   expect(button("Undo")).toHaveProperty("disabled", true);
-  await user.click(button("Menu"));
-  const log = within(screen.getByRole("log"));
-  expect(log.getAllByText(/^Computer played/).length).toBeGreaterThan(0);
+  await user.click(button("History"));
+  const [news] =
+    within(screen.getByRole("log"))
+      .getByRole("heading", { name: /^Computer Turn 2/ })
+      .parentElement?.querySelectorAll("p") ?? [];
+  expect(news?.textContent).toMatch(/^Played /);
 });
 
 test("the computer starts by itself, once, even when effects run twice", async () => {

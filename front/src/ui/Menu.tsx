@@ -2,7 +2,6 @@ import { useId, type ReactNode } from "react";
 import type { CardId } from "../engine";
 import type { MatchView } from "../match/match";
 import { CardFace } from "./CardFace";
-import { GameLog } from "./GameLog";
 import { useDialog } from "./useDialog";
 import "./Menu.css";
 
@@ -17,10 +16,6 @@ export function Menu(props: {
   return (
     <Window title="Menu" onClose={onClose}>
       <div className="menu">
-        <section className="menu__part" aria-label="Log">
-          <h3>Game log</h3>
-          <GameLog view={view} />
-        </section>
         <section className="menu__part" aria-label="Scrap heap">
           <h3>Scrap heap ({scrapHeap.length})</h3>
           <CardList cards={scrapHeap} />

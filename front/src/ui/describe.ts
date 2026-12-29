@@ -1,9 +1,7 @@
 import {
-  cardDef,
   defOf,
   type CardId,
   type Choice,
-  type GameEvent,
   type GameView,
   type PlayerId,
 } from "../engine";
@@ -17,43 +15,6 @@ export function namesOf(view: MatchView): Record<PlayerId, string> {
       view.setup.seats[seat]?.name ?? "",
     ]),
   );
-}
-
-/** One line of the log, such as "Ana played Cutter". */
-export function describeEvent(
-  event: GameEvent,
-  names: Record<PlayerId, string>,
-): string {
-  const name = (player: PlayerId) => names[player] ?? "";
-  switch (event.type) {
-    case "turnStarted":
-      return `${name(event.player)}'s turn begins`;
-    case "shuffled":
-      return `${name(event.player)} shuffled the discard pile into a new deck`;
-    case "drew":
-      return `${name(event.player)} drew ${cardCount(event.count)}`;
-    case "played":
-    case "acquired":
-    case "scrapped":
-    case "discarded":
-      return `${name(event.player)} ${event.type} ${defOf(event.card).name}`;
-    case "baseDestroyed":
-      return `${name(event.player)}'s ${defOf(event.card).name} was destroyed`;
-    case "gained":
-      return `${name(event.player)} gained ${event.amount} ${event.resource} from ${defOf(event.source).name}`;
-    case "movedToDeck":
-      return `${name(event.player)} put ${defOf(event.card).name} on top of the deck`;
-    case "copied":
-      return `${name(event.player)}'s ${defOf(event.card).name} copied ${cardDef(event.copyOf).name}`;
-    case "attacked":
-      return `${name(event.player)} attacked ${name(event.target)} for ${event.amount}`;
-    case "mustDiscard":
-      return `${name(event.player)} must discard a card`;
-    case "eliminated":
-      return `${name(event.player)} is out`;
-    case "won":
-      return `${event.players.map(name).join(" and ")} won the game`;
-  }
 }
 
 /** What a choice asks the player. */

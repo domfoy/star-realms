@@ -24,8 +24,11 @@ export function useSendOnce(position: string) {
     return true;
   };
 
+  /** For a click that sends nothing, but uncovers something else. */
+  const guardSecondClick = () => remember(lastSent, {}, DOUBLE_CLICK);
+
   const send = (run: () => void) => {
-    if (trySend(run)) remember(lastSent, {}, DOUBLE_CLICK);
+    if (trySend(run)) guardSecondClick();
   };
 
   /** For undo and redo: each click of a fast series counts. */
@@ -63,7 +66,14 @@ export function useSendOnce(position: string) {
     if (event.detail > 1 && lastSent.current) event.stopPropagation();
   };
 
-  return { send, sendInSeries, sendFromMainButton, mayOpen, dropSecondClick };
+  return {
+    send,
+    sendInSeries,
+    sendFromMainButton,
+    mayOpen,
+    guardSecondClick,
+    dropSecondClick,
+  };
 }
 
 /** Holds a value for `ms`, unless another one takes its place. */

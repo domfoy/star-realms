@@ -15,7 +15,6 @@ import {
   type MatchState,
   type MatchView,
 } from "../../src/match/match";
-import { describeEvent } from "../../src/ui/describe";
 import { act, game, player } from "../engine/helpers";
 import { play } from "../match/helpers";
 import {
@@ -25,7 +24,6 @@ import {
   playBoard,
   showBoard,
   showView,
-  threeTurns,
 } from "./helpers";
 
 afterEach(() => {
@@ -372,124 +370,14 @@ test("the enlarged card goes away with the card itself", async () => {
   expect(zoom()).toBeNull();
 });
 
-// Log, menu and piles
-
-const ANN_AND_BOB = { "0": "Ann", "1": "Bob" };
-
-test.each([
-  [{ type: "turnStarted", player: "0" }, "Ann's turn begins"],
-  [
-    { type: "shuffled", player: "0" },
-    "Ann shuffled the discard pile into a new deck",
-  ],
-  [{ type: "drew", player: "0", count: 1 }, "Ann drew a card"],
-  [{ type: "drew", player: "0", count: 2 }, "Ann drew 2 cards"],
-  [{ type: "played", player: "0", card: "cutter#1" }, "Ann played Cutter"],
-  [
-    { type: "acquired", player: "1", card: "ram#1", terms: { paid: 3 } },
-    "Bob acquired Ram",
-  ],
-  [
-    {
-      type: "scrapped",
-      player: "0",
-      card: "viper#1",
-      from: "hand",
-      source: "tradeBot#1",
-    },
-    "Ann scrapped Viper",
-  ],
-  [{ type: "discarded", player: "0", card: "scout#1" }, "Ann discarded Scout"],
-  [
-    {
-      type: "baseDestroyed",
-      player: "1",
-      card: "theHive#1",
-      by: "0",
-      using: { combat: 5 },
-    },
-    "Bob's The Hive was destroyed",
-  ],
-  [
-    {
-      type: "gained",
-      player: "0",
-      source: "cutter#1",
-      resource: "authority",
-      amount: 4,
-      before: 50,
-      after: 54,
-    },
-    "Ann gained 4 authority from Cutter",
-  ],
-  [
-    { type: "movedToDeck", player: "0", card: "ram#1" },
-    "Ann put Ram on top of the deck",
-  ],
-  [
-    { type: "copied", player: "0", card: "stealthNeedle#1", copyOf: "ram" },
-    "Ann's Stealth Needle copied Ram",
-  ],
-  [
-    {
-      type: "attacked",
-      player: "0",
-      target: "1",
-      amount: 5,
-      before: 50,
-      after: 45,
-    },
-    "Ann attacked Bob for 5",
-  ],
-  [
-    { type: "mustDiscard", player: "1", by: "0", source: "corvette#1" },
-    "Bob must discard a card",
-  ],
-  [{ type: "won", players: ["0"] }, "Ann won the game"],
-  [{ type: "won", players: ["0", "1"] }, "Ann and Bob won the game"],
-] satisfies [GameEvent, string][])("the log says %j as: %s", (event, text) => {
-  expect(describeEvent(event, ANN_AND_BOB)).toBe(text);
-});
+// History, menu and piles
 
 test("the log says who is out", async () => {
   const event: GameEvent = { type: "eliminated", player: "1" };
   const view = viewOf(matchOf(game()));
   const { user } = showView({ ...view, log: [{ turn: 1, event }] });
-  await user.click(button("Menu"));
+  await user.click(button("History"));
   expect(within(screen.getByRole("log")).getByText("Bob is out")).toBeTruthy();
-});
-
-/** The texts of the log, headings included. */
-const logTexts = () =>
-  within(screen.getByRole("log"))
-    .getAllByText(/./)
-    .filter((element) => element.children.length === 0)
-    .map((element) => element.textContent);
-
-test("the log marks where your last turn ended", async () => {
-  const { user } = showView(viewOf(threeTurns()));
-  await user.click(button("Menu"));
-  expect(
-    screen.getByRole("heading", { name: "Since your last turn" }),
-  ).toBeTruthy();
-  const texts = logTexts();
-  const mark = texts.indexOf("Since your last turn");
-  expect(texts.slice(0, mark)).toEqual([
-    "Ann played Cutter",
-    "Ann gained 4 authority from Cutter",
-    "Ann gained 2 trade from Cutter",
-    "Ann drew 5 cards",
-  ]);
-  expect(texts.slice(mark + 1)).toEqual([
-    "Bob's turn begins",
-    "Bob played Ram",
-    "Bob gained 5 combat from Ram",
-    "Bob shuffled the discard pile into a new deck",
-    "Bob drew a card",
-    "Ann's turn begins",
-    "Ann played Scout",
-    "Ann gained 1 trade from Scout",
-  ]);
 });
 
 test("no mark before your first turn has ended", async () => {
@@ -498,7 +386,7 @@ test("no mark before your first turn has ended", async () => {
     card: "cutter#1",
   });
   const { user } = showView(viewOf(match));
-  await user.click(button("Menu"));
+  await user.click(button("History"));
   expect(screen.queryByText("Since your last turn")).toBeNull();
 });
 
@@ -510,6 +398,7 @@ test("the menu shows the scrap heap, and only calls back", async () => {
   const menu = within(screen.getByRole("dialog", { name: "Menu" }));
   expect(menu.getByLabelText(/^Ram/)).toBeTruthy();
   expect(menu.getByLabelText(/^Viper/)).toBeTruthy();
+  expect(screen.queryByRole("log")).toBeNull();
   await user.click(menu.getByRole("button", { name: "End turn now" }));
   expect(sent.mock.calls).toEqual([[{ type: "endTurn" }]]);
   expect(onNewGame).not.toHaveBeenCalled();
