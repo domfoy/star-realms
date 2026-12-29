@@ -33,14 +33,22 @@ export function useSendOnce(position: string) {
     trySend(run);
   };
 
+  /**
+   * Whether a click on the main button may open something, which sends nothing:
+   * not the second one of a double click that sent something else.
+   */
+  const mayOpen = (event: MouseEvent, label: string): boolean => {
+    const before = lastPressed.current;
+    return event.detail <= 1 || before === null || before.label === label;
+  };
+
   /** For the main button, whose `label` and action follow the position. */
   const sendFromMainButton = (
     event: MouseEvent,
     label: string,
     run: () => void,
   ) => {
-    const before = lastPressed.current;
-    if (event.detail > 1 && before && before.label !== label) return;
+    if (!mayOpen(event, label)) return;
     send(() => {
       remember(lastPressed, { label }, SLOW_DOUBLE_CLICK);
       run();
@@ -55,7 +63,7 @@ export function useSendOnce(position: string) {
     if (event.detail > 1 && lastSent.current) event.stopPropagation();
   };
 
-  return { send, sendInSeries, sendFromMainButton, dropSecondClick };
+  return { send, sendInSeries, sendFromMainButton, mayOpen, dropSecondClick };
 }
 
 /** Holds a value for `ms`, unless another one takes its place. */

@@ -26,13 +26,26 @@
     / calc(18.3 * var(--u)) minmax(0, 1fr) calc(16 * var(--u));
 }
 
-.board--several > .board__piles {
-  grid-area: main;
+/* Your panel is lower and your piles come right under it. That leaves room for
+   a line of buttons, above the main one, that a finger can hit. */
+.board--several > .board__panels {
   align-self: start;
-  height: auto;
+  height: calc(5.7 * var(--u));
 }
 
-/* No higher than the button, or it would cover the piles. */
+.board--several .panel__discards {
+  bottom: calc(0.4 * var(--u));
+}
+
+.board--several > .board__piles {
+  grid-row: 3 / 5;
+  grid-column: 3;
+  align-self: start;
+  height: auto;
+  margin-top: calc(6.3 * var(--u));
+}
+
+/* No higher than the buttons, or it would cover the piles. */
 .board--several > .board__main {
   align-self: end;
 }

@@ -1,0 +1,64 @@
+/* The main button, and above it what goes with it. */
+.attack {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(0.6 * var(--u));
+  min-width: 0;
+}
+
+/* As high as a finger needs, and no more than what is free under the piles. */
+.attack__amount .button,
+.attack .attack__end-turn {
+  min-height: max(calc(4.6 * var(--u)), 44px);
+}
+
+.attack__amount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.attack__amount .button {
+  width: max(calc(5 * var(--u)), 42px);
+  padding: 0;
+  font-size: calc(2.6 * var(--u));
+  line-height: 1;
+}
+
+.attack__amount output {
+  font-size: calc(2.4 * var(--u));
+  font-weight: 800;
+}
+
+.attack .main-button {
+  padding: 0 calc(0.2 * var(--u));
+  line-height: 1.1;
+}
+
+.attack__name {
+  display: block;
+  overflow: hidden;
+  font-size: calc(1.35 * var(--u));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The next click sends. */
+.attack .main-button--send {
+  outline: calc(0.3 * var(--u)) solid #ffe45c;
+}
+
+/* It only says what to do. */
+.attack .main-button--pick {
+  border-style: dashed;
+  border-color: #8c9ac0;
+  background: #121a30;
+  color: #b9c3da;
+  cursor: default;
+  font-size: calc(1.6 * var(--u));
+}
+
+.attack .main-button--pick:hover {
+  filter: none;
+}

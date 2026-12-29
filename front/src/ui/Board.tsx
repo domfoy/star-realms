@@ -9,6 +9,7 @@ import type {
 import type { MatchView } from "../match/match";
 import { isOut, withoutActions } from "../match/shown";
 import type { BoardHandlers } from "../match/useMatch";
+import { AttackButton } from "./AttackButton";
 import { CardFace } from "./CardFace";
 import { CardInPlay } from "./CardInPlay";
 import { useCardZoom } from "./CardZoom";
@@ -27,6 +28,7 @@ import { OpponentTop } from "./OpponentTop";
 import { OptionChoice } from "./OptionChoice";
 import { PlayerPanel } from "./PlayerPanel";
 import { PlayerPiles } from "./PlayerPiles";
+import { useKeptFocus } from "./useKeptFocus";
 import { usePicking } from "./usePicking";
 import { useSendOnce } from "./useSendOnce";
 import { useUndoKeys } from "./useUndoKeys";
@@ -74,7 +76,7 @@ export function Board(props: {
   const abilitiesOf =
     menuOf?.legal === JSON.stringify(legal) ? menuOf.card : null;
   const position = JSON.stringify([game, view.log.length]);
-  const { send, sendInSeries, sendFromMainButton, dropSecondClick } =
+  const { send, sendInSeries, sendFromMainButton, mayOpen, dropSecondClick } =
     useSendOnce(position);
   const picking = usePicking(choice, position);
   const { handlers: zoomHandlers, endsLongPress, zoom } = useCardZoom();
@@ -85,6 +87,9 @@ export function Board(props: {
     sendInSeries(handlers.undo);
   };
   const redo = () => sendInSeries(handlers.redo);
+  const pressMain = (event: MouseEvent, label: string, action: Action) =>
+    sendFromMainButton(event, label, () => handlers.act(action));
+  const mainFocus = useKeptFocus(".main-button");
   const windowOpen = open !== null || abilitiesOf !== null;
 
   useUndoKeys({ enabled: !windowOpen, canUndo, canRedo, undo, redo });
@@ -213,13 +218,15 @@ export function Board(props: {
           <p className="board__playing">{names[game.waitingFor]} is playing</p>
         )}
       </section>
-      <div className="board__main">
-        <MainButton
-          game={game}
-          onPress={(event, label, action) =>
-            sendFromMainButton(event, label, () => handlers.act(action))
-          }
-        />
+      <div className="board__main" {...mainFocus}>
+        {several && game.mainButton === "attack" ? (
+          <AttackButton
+            {...{ game, names, display, position, mayOpen }}
+            onPress={pressMain}
+          />
+        ) : (
+          <MainButton game={game} onPress={pressMain} />
+        )}
       </div>
       <div className="board__undo" {...REPEATS}>
         <button

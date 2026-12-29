@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Profiler, StrictMode } from "react";
 import type { PlayerId } from "../../src/engine";
@@ -75,3 +75,22 @@ export const button = (name: string | RegExp) =>
 
 export const mainButton = () =>
   document.querySelector<HTMLButtonElement>(".main-button");
+
+/**
+ * Keeps a key down on whatever has the focus, as browsers report it: Enter
+ * clicks a button on every keydown, Space only once released.
+ */
+export function hold(key: "Enter" | " ", repeats: number) {
+  let pressed: Element | null = null;
+  for (let count = 0; count <= repeats; count += 1) {
+    const target = document.activeElement ?? document.body;
+    const goesOn = fireEvent.keyDown(target, { key, repeat: count > 0 });
+    if (count === 0) pressed = target;
+    if (key === "Enter" && goesOn && target.matches("button"))
+      fireEvent.click(target, { detail: 0 });
+  }
+  const target = document.activeElement ?? document.body;
+  const goesOn = fireEvent.keyUp(target, { key });
+  if (key === " " && goesOn && target === pressed && target.matches("button"))
+    fireEvent.click(target, { detail: 0 });
+}
