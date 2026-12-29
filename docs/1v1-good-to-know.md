@@ -19,8 +19,9 @@ Contents:
 
 ## 1. Still to check
 
-- **A person has not yet played a full game of each kind.** This is the last "done when" item of the design. A script
-  played full games in Chrome, but lost every one it played against the computer.
+- **A person has not yet played a full game of each kind of 1v1**, two people and against the computer. This is the
+  last "done when" item of its design. A script played full games in Chrome, but lost every one it played against the
+  computer.
 - **The owner has not yet played free-for-all**: one game against computers only, and one with at least two people.
 - **The phone layout has not been seen on a real phone.** The board is sized from the visible height (`dvh`), so that the
   hand does not cover the played cards while the address bar is showing. Chrome on a computer cannot fully imitate this.
@@ -61,7 +62,9 @@ Contents:
 - **A held Enter key clicks a button again and again.** It used to play the hand, attack and end the turn in about 0.6 s,
   with no undo. [heldKeys.ts](../front/src/ui/heldKeys.ts) now allows one click per press, except for Undo and Redo.
 - **The main button changes meaning after each click**, so the second click of a double click could attack.
-  [useSendOnce.ts](../front/src/ui/useSendOnce.ts) drops it. Any new button whose action changes in place needs the same care.
+  [useSendOnce.ts](../front/src/ui/useSendOnce.ts) drops it. Any new button whose action changes in place needs the same
+  care. With several opponents, the second click on "Attack …" is let through on purpose: the first one only shows the
+  amount.
 - **Do not size anything with `vh`.** Use `--u` and `--vh` from [Screen.css](../front/src/ui/Screen.css).
 - **`crypto.randomUUID` does not exist on plain http**, except on localhost. Opening the game from a phone on the home
   network is such a case, so match IDs come from `crypto.getRandomValues`.
@@ -87,7 +90,8 @@ You decided these:
 - **Fleet HQ** gives +1 combat only for ships played after it is in play.
 - **Stealth Needle** copies only a ship that is in play at that moment.
 - **"Play all"** stops when cards are drawn, as in the official app.
-- **Attacking:** you click the bases to destroy, and the button sends the rest to the player.
+- **Attacking:** you click the bases to destroy. In 1v1, the button then sends the rest to the player. With several
+  opponents left, it asks for an amount first, all of it to begin with, so an attack can be split between them.
 
 These were settled during the work:
 
@@ -104,14 +108,15 @@ These were settled during the work:
 
 ## 4. The computer opponent
 
-- It won 99 of 100 test games against random play. The design asks for 90%.
+- In 1v1, it won 99 of 100 test games against random play. The design asks for 90%.
+- In free-for-all, one computer against three random players must win 75 of 100.
 - It takes about 5 actions a turn, 300 ms apart: usually 1.5 s, and about 5 s for the longest turn seen.
 - It sees only its own view, never your hand or the order of the decks.
 - If it fails or its action is refused, it ends its turn, or takes the first allowed action.
 
 Known weaknesses, accepted for a simple opponent:
 
-- It misses some wins that need a base-destroying or ally ability: 36 in 3,000 winnable positions.
+- It misses some wins that need a base-destroying or ally ability: 36 in 3,000 winnable 1v1 positions.
 - It may scrap a Viper that it needed to win.
 - With Junkyard and nothing else to scrap, it can scrap the card it has just bought.
 - It never uses Recycling Station's discard option.
@@ -193,12 +198,13 @@ to a player who is out are those of free-for-all.
 
 ## 8. How it was tested
 
-- **1151 automatic tests** take about 90 seconds. They include whole random games, the computer playing itself, and ten
-  free-for-alls played on screen to check that nobody sees another hand. Those ten take most of the time.
+- **1153 automatic tests** take about 90 seconds. They include whole random games, the computer playing itself, and ten
+  free-for-alls played on screen to check that nobody sees another hand. Those ten are the slowest, so they are in two
+  files, which run side by side.
 - **Full games in Chrome**, on the development server and on the production build. For free-for-all, a script played one
   person against five computers, and two people with a computer.
-- **The final review** compared all 49 card definitions with the design. It also played 60 two-player games and compared
-  every undo and redo it made, without a difference.
+- **The final review of 1v1** compared all 49 card definitions with the design. It also played 60 two-player games and
+  compared every undo and redo it made, without a difference.
 - **`/demo.html`**, on the development server only, shows prepared boards without playing up to them. The names are in
   [demoBoards.ts](../front/src/ui/demoBoards.ts), for example `?board=crowded`, `?board=forcedDiscard` or `?board=six`.
 
