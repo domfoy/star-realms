@@ -4,7 +4,7 @@ What we learned while building the 1v1 game (merged into `main` at `312e9f5`, 20
 not obvious from reading the code. The intended behaviour is in the designs of
 [1v1](superpowers/specs/2026-12-28-1v1-game-design.md) and
 [free-for-all](superpowers/specs/2026-12-29-free-for-all-design.md), the commands and manual checks are in the
-[README](../front/README.md).
+[README](../front/README.md). The history panel has [its own notes](good-to-know-history.md).
 
 Contents:
 

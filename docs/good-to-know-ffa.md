@@ -3,7 +3,7 @@
 What we learned while building free-for-all (3 to 6 players on one screen, 2026-12-29), and that is not obvious from
 reading the code. The intended behaviour is in the [design](superpowers/specs/2026-12-29-free-for-all-design.md), the
 commands and manual checks are in the [README](../front/README.md). What also applies to 1v1, and how to add another
-mode, is in [1v1: good to know](1v1-good-to-know.md).
+mode, is in [1v1: good to know](1v1-good-to-know.md). The history panel has [its own notes](good-to-know-history.md).
 
 Contents:
 
