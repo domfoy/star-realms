@@ -40,8 +40,9 @@ test/        one folder per folder of src/
 ```
 
 `src/ai` and `src/ui` only ever read a player's view of the game, never its
-whole state; only `src/ui/demoBoards.ts`, which never ships, does. Raise `SAVE_VERSION` in `src/match/saves.ts` whenever a change of
-the rules, the cards or the random generator could alter a saved game.
+whole state; only `src/ui/demoBoards.ts`, which never ships, does. Raise
+`SAVE_VERSION` in `src/match/saves.ts` whenever a change of the rules, the cards
+or the random generator could alter a saved game.
 
 ## Checks in a real browser
 

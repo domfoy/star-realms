@@ -91,7 +91,8 @@ You decided these:
 - **Stealth Needle** copies only a ship that is in play at that moment.
 - **"Play all"** stops when cards are drawn, as in the official app.
 - **Attacking:** you click the bases to destroy. In 1v1, the button then sends the rest to the player. With several
-  opponents left, it asks for an amount first, all of it to begin with, so an attack can be split between them.
+  opponents left, it asks for an amount first, so an attack can be split between them. It starts with all your combat,
+  or with what knocks the player out if that is less.
 
 These were settled during the work:
 
