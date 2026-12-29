@@ -1,6 +1,6 @@
 import { startAbilities } from "./abilities";
 import { isShip } from "./cards";
-import { rulesOf } from "./modes/standard";
+import { rulesOf } from "./modes";
 import type { GameEvent, GameState, PlayerId, TurnState } from "./types";
 import { drawCards, playerOf } from "./zones";
 

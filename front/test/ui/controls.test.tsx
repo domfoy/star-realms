@@ -420,6 +420,14 @@ test.each([
   expect(describeEvent(event, ANN_AND_BOB)).toBe(text);
 });
 
+test("the log says who is out", async () => {
+  const event: GameEvent = { type: "eliminated", player: "1" };
+  const view = viewOf(matchOf(game()));
+  const { user } = showView({ ...view, log: [{ turn: 1, event }] });
+  await user.click(button("Menu"));
+  expect(within(screen.getByRole("log")).getByText("Bob is out")).toBeTruthy();
+});
+
 /** Ann's turn 1, Bob's turn 2, then Ann's turn 3 with a Scout played. */
 function threeTurns(): MatchState {
   const state = game({

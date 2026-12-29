@@ -1,8 +1,14 @@
 import { CARD_DEFS } from "./cards";
-import { rulesOf } from "./modes/standard";
+import { rulesOf } from "./modes";
 import { nextRandom, shuffle } from "./rng";
 import { newTurn } from "./turn";
-import type { CardId, GameState, PlayerId, PlayerState } from "./types";
+import type {
+  CardId,
+  GameMode,
+  GameState,
+  PlayerId,
+  PlayerState,
+} from "./types";
 import { drawCards } from "./zones";
 
 const SCOUTS_PER_PLAYER = 8;
@@ -15,7 +21,7 @@ function copies(defId: string, count: number, skip = 0): CardId[] {
 }
 
 export function createGame(
-  options: { mode: "standard"; playerIds: PlayerId[] },
+  options: { mode: GameMode; playerIds: PlayerId[] },
   seed: number,
 ): GameState {
   const { mode, playerIds } = options;
@@ -29,7 +35,9 @@ export function createGame(
 
   const first = playerIds[Math.floor(pick.value * playerIds.length)];
   if (first === undefined) throw new Error("A game needs players");
-  const { sides, handSizes } = rulesOf(mode).setup(playerIds, first);
+  const rules = rulesOf(mode);
+  const { sides, handSizes } = rules.setup(playerIds, first);
+  const marketCopies = rules.marketCopies(playerIds.length);
 
   const players = playerIds.map(
     (id, seat): PlayerState => ({
@@ -48,11 +56,11 @@ export function createGame(
   );
   const tradeDeck = shuffled(
     CARD_DEFS.filter((def) => def.faction !== "Unaligned").flatMap((def) =>
-      copies(def.id, def.quantity),
+      copies(def.id, def.quantity * marketCopies),
     ),
   );
   const explorers = CARD_DEFS.filter((def) => def.id === "explorer").flatMap(
-    (def) => copies(def.id, def.quantity),
+    (def) => copies(def.id, def.quantity * marketCopies),
   );
 
   const state: GameState = {

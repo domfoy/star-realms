@@ -1,10 +1,12 @@
 import { needsDecision, putInPlay } from "../../src/engine/abilities";
 import { applyAction } from "../../src/engine/actions";
 import { CARD_DEFS, defOf } from "../../src/engine/cards";
+import { rulesOf } from "../../src/engine/modes";
 import { newTurn } from "../../src/engine/turn";
 import type {
   Action,
   CardId,
+  GameMode,
   GameState,
   PlayerId,
   PlayerState,
@@ -23,14 +25,27 @@ export interface GamePatch {
   combat?: number;
 }
 
+/** What one seat holds, described with def ids. */
+interface SeatPatch {
+  id: PlayerId;
+  authority: number;
+  hand?: string[];
+  deck?: string[];
+  discard?: string[];
+  bases?: string[];
+}
+
+type TablePatch = Pick<GamePatch, "tradeRow" | "trade" | "combat">;
+
 /**
- * A two-player game in the main phase, described with def ids. `hand`, `deck`,
- * `bases`, `trade`... belong to the active player, `enemy...` to the other one.
- * The trade deck and Explorer pile hold the real copies that were not asked for,
- * in a fixed order. A short `tradeRow` is completed with empty slots. Bases
- * have their primary "used" when it needs no decision, "available" otherwise.
+ * A game in the main phase. `seats` come in turn order, the active player
+ * first. Copies are numbered in the order they are asked for.
  */
-export function game(patch: GamePatch = {}): GameState {
+function table(
+  mode: GameMode,
+  seats: SeatPatch[],
+  patch: TablePatch,
+): GameState {
   const copies = new Map<string, number>();
   const take = (defId: string): CardId => {
     const copy = (copies.get(defId) ?? 0) + 1;
@@ -38,30 +53,23 @@ export function game(patch: GamePatch = {}): GameState {
     return `${defId}#${copy}`;
   };
   const cards = (defIds: string[] = []) => defIds.map(take);
-  const seat = (id: PlayerId): PlayerState => ({
-    id,
-    hand: [],
-    deck: [],
-    discard: [],
-    inPlay: [],
-    trade: 0,
-    combat: 0,
-    pendingDiscards: 0,
-  });
 
-  const active = patch.first ?? "0";
-  const you: PlayerState = {
-    ...seat(active),
-    hand: cards(patch.hand),
-    deck: cards(patch.deck),
-    discard: cards(patch.discard),
-    trade: patch.trade ?? 0,
-    combat: patch.combat ?? 0,
-  };
-  const enemy: PlayerState = {
-    ...seat(active === "0" ? "1" : "0"),
-    hand: cards(patch.enemyHand),
-  };
+  const [activeSeat] = seats;
+  if (!activeSeat) throw new Error("A game needs players");
+  const active = activeSeat.id;
+  const dealt = seats.map((seat) => {
+    const state: PlayerState = {
+      id: seat.id,
+      hand: cards(seat.hand),
+      deck: cards(seat.deck),
+      discard: cards(seat.discard),
+      inPlay: [],
+      trade: seat.id === active ? patch.trade ?? 0 : 0,
+      combat: seat.id === active ? patch.combat ?? 0 : 0,
+      pendingDiscards: 0,
+    };
+    return { seat, state };
+  });
   // A primary that needs no decision has already run; its income is not added.
   const putBase = (owner: PlayerState, card: CardId) => {
     const { abilities } = putInPlay(owner, card);
@@ -71,14 +79,17 @@ export function game(patch: GamePatch = {}): GameState {
     )
       abilities.primary = "used";
   };
-  for (const base of cards(patch.bases)) putBase(you, base);
-  for (const base of cards(patch.enemyBases)) putBase(enemy, base);
+  for (const { seat, state } of dealt)
+    for (const base of cards(seat.bases)) putBase(state, base);
   const requestedRow = patch.tradeRow && cards(patch.tradeRow);
 
   // Built last: these are the real copies nobody asked for.
+  const boxes = rulesOf(mode).marketCopies(seats.length);
   const unused = CARD_DEFS.flatMap((def) =>
     Array.from(
-      { length: Math.max(0, def.quantity - (copies.get(def.id) ?? 0)) },
+      {
+        length: Math.max(0, def.quantity * boxes - (copies.get(def.id) ?? 0)),
+      },
       () => take(def.id),
     ),
   );
@@ -87,14 +98,17 @@ export function game(patch: GamePatch = {}): GameState {
     requestedRow ?? tradeDeck.splice(0, 5);
   while (tradeRow.length < 5) tradeRow.push(null);
 
+  const inSeatOrder = [...dealt].sort(
+    (a, b) => Number(a.seat.id) - Number(b.seat.id),
+  );
   return {
-    mode: "standard",
+    mode,
     rng: 1,
-    players: active === "0" ? [you, enemy] : [enemy, you],
-    sides: [
-      { players: ["0"], authority: 50 },
-      { players: ["1"], authority: 50 },
-    ],
+    players: inSeatOrder.map(({ state }) => state),
+    sides: inSeatOrder.map(({ seat }) => ({
+      players: [seat.id],
+      authority: seat.authority,
+    })),
     tradeRow,
     tradeDeck,
     explorers: unused.filter((c) => defOf(c).id === "explorer"),
@@ -104,6 +118,62 @@ export function game(patch: GamePatch = {}): GameState {
     choice: null,
     result: null,
   };
+}
+
+/**
+ * A two-player game in the main phase, described with def ids. `hand`, `deck`,
+ * `bases`, `trade`... belong to the active player, `enemy...` to the other one.
+ * The trade deck and Explorer pile hold the real copies that were not asked for,
+ * in a fixed order. A short `tradeRow` is completed with empty slots. Bases
+ * have their primary "used" when it needs no decision, "available" otherwise.
+ */
+export function game(patch: GamePatch = {}): GameState {
+  const active = patch.first ?? "0";
+  const { hand, deck, discard, bases, enemyHand, enemyBases } = patch;
+  return table(
+    "standard",
+    [
+      { id: active, authority: 50, hand, deck, discard, bases },
+      {
+        id: active === "0" ? "1" : "0",
+        authority: 50,
+        hand: enemyHand,
+        bases: enemyBases,
+      },
+    ],
+    patch,
+  );
+}
+
+/** Like game(), with `count` players in "freeForAll" mode. `authority`, `hands`,
+ *  `decks`, `discards` and `basesOf` are by player; authority is 50 unless given. */
+export function freeForAll(
+  count: number,
+  patch: Pick<
+    GamePatch,
+    "first" | "hand" | "bases" | "tradeRow" | "trade" | "combat"
+  > & {
+    authority?: Record<PlayerId, number>;
+    hands?: Record<PlayerId, string[]>;
+    decks?: Record<PlayerId, string[]>;
+    discards?: Record<PlayerId, string[]>;
+    basesOf?: Record<PlayerId, string[]>;
+  } = {},
+): GameState {
+  const active = patch.first ?? "0";
+  const seats = Array.from({ length: count }, (_, i): SeatPatch => {
+    const id = String((Number(active) + i) % count);
+    const yours = id === active;
+    return {
+      id,
+      authority: patch.authority?.[id] ?? 50,
+      hand: patch.hands?.[id] ?? (yours ? patch.hand : []),
+      deck: patch.decks?.[id],
+      discard: patch.discards?.[id],
+      bases: patch.basesOf?.[id] ?? (yours ? patch.bases : []),
+    };
+  });
+  return table("freeForAll", seats, patch);
 }
 
 /** Applies actions for whoever must act; throws the reason of a refusal. */

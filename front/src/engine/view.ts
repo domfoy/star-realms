@@ -1,6 +1,6 @@
 import { legalActions } from "./actions";
-import { attackablePlayers } from "./modes/standard";
 import { canPlayAll } from "./playAll";
+import { attackablePlayers } from "./targets";
 import type {
   GameState,
   GameView,

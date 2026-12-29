@@ -7,13 +7,14 @@ import {
 import { defOf, isShip } from "./cards";
 import { ANSWER_FIRST, answer } from "./choices";
 import { runQueue, sideOf } from "./effects";
-import { attackablePlayers, rulesOf, targetableBases } from "./modes/standard";
+import { rulesOf } from "./modes";
 import {
   canPlayAll,
   continuePlayAll,
   forgetCardsGone,
   startPlayAll,
 } from "./playAll";
+import { attackablePlayers, targetableBases } from "./targets";
 import { endTurn } from "./turn";
 import type {
   AbilityKind,
@@ -175,8 +176,10 @@ function attackPlayer(
   const player = playerOf(state, playerId);
   if (amount > player.combat) return "Not enough combat";
   player.combat -= amount;
-  sideOf(state, target).authority -= amount;
+  const side = sideOf(state, target);
+  side.authority -= amount;
   events.push({ type: "attacked", player: playerId, target, amount });
+  if (side.authority <= 0) rules.defeated(state, target, events);
   const winners = rules.winners(state);
   if (winners) {
     state.result = { winners };
@@ -211,7 +214,8 @@ const ABILITIES: AbilityKind[] = ["primary", "ally", "scrap"];
 /**
  * What the player can do now: nothing for one who has to wait, only answers
  * while a choice is pending. An attack on a player is listed with all the
- * combat, though a smaller amount is accepted too.
+ * combat, or what defeats them if that is less, though other amounts are
+ * accepted too.
  */
 export function legalActions(state: GameState, player: PlayerId): Action[] {
   if (state.result || player !== mustAct(state)) return [];
@@ -231,8 +235,10 @@ export function legalActions(state: GameState, player: PlayerId): Action[] {
   for (const card of targetableBases(state, player))
     if (defOf(card).defense <= combat) legal.push({ type: "attackBase", card });
   if (combat > 0)
-    for (const target of attackablePlayers(state, player))
-      legal.push({ type: "attackPlayer", target, amount: combat });
+    for (const target of attackablePlayers(state, player)) {
+      const amount = Math.min(combat, sideOf(state, target).authority);
+      legal.push({ type: "attackPlayer", target, amount });
+    }
   legal.push({ type: "endTurn" });
   return legal;
 }

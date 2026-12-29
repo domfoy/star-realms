@@ -8,8 +8,9 @@ import type {
   GameState,
   PlayerId,
 } from "../../src/engine";
+import { sideOf } from "../../src/engine/effects";
 import { cardsOnOffer } from "../../src/engine/zones";
-import { allCards } from "./helpers";
+import { allCards, player } from "./helpers";
 import {
   checkInvariants,
   newGame,
@@ -26,6 +27,18 @@ test.each(seeds(100))("game %i keeps the rules after every action", (seed) => {
   checkInvariants(newGame(seed));
   const { actions } = simulate(seed, BOTH_RANDOM, checkInvariants);
   expect(actions.length).toBeGreaterThan(0);
+});
+
+test.each(
+  [3, 4, 5, 6].flatMap((count) => seeds(15).map((seed) => [count, seed])),
+)("%i players, game %i keeps the rules after every action", (count, seed) => {
+  const choosers = Object.fromEntries(
+    Array.from({ length: count }, (_, i) => [String(i), randomLegal]),
+  );
+  checkInvariants(newGame(seed, count));
+  const { state, actions } = simulate(seed, choosers, checkInvariants);
+  expect(state.result?.winners).toHaveLength(1);
+  expect(replay(seed, actions, count).at(-1)?.after).toEqual(state);
 });
 
 test("the same actions from the same seed give the same game", () => {
@@ -90,7 +103,9 @@ function candidates(state: GameState, player: PlayerId): Action[] {
       { type: "attackBase", card },
     ]),
     ...state.players.map(({ id }): Action => {
-      return { type: "attackPlayer", target: id, amount: combat };
+      // What is listed: a last attack takes no more than is left.
+      const amount = Math.min(combat, sideOf(state, id).authority);
+      return { type: "attackPlayer", target: id, amount };
     }),
     { type: "playAll" },
     { type: "endTurn" },
@@ -142,6 +157,22 @@ test("a simulation stops after its last turn", () => {
 });
 
 describe("checkInvariants rejects", () => {
+  test.each([
+    ["cards", /still holds cards/],
+    ["nothing left, but the turn", /still plays/],
+  ])("a player who is out with %s", (left, message) => {
+    const state = newGame(1, 3);
+    const out = state.turn.active;
+    sideOf(state, out).authority = 0;
+    if (left !== "cards") {
+      const loser = player(state, out);
+      state.scrapHeap.push(...loser.hand, ...loser.deck);
+      loser.hand = [];
+      loser.deck = [];
+    }
+    expect(() => checkInvariants(state)).toThrow(message);
+  });
+
   const broken: [string, (state: GameState) => void, RegExp][] = [
     ["a missing card", (s) => s.tradeDeck.pop(), /110 cards/],
     ["a doubled card", (s) => (s.tradeDeck[0] = "scout#1"), /110 cards/],

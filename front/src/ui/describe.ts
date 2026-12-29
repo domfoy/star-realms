@@ -49,6 +49,8 @@ export function describeEvent(
       return `${name(event.player)} attacked ${name(event.target)} for ${event.amount}`;
     case "mustDiscard":
       return `${name(event.player)} must discard a card`;
+    case "eliminated":
+      return `${name(event.player)} is out`;
     case "won":
       return `${event.players.map(name).join(" and ")} won the game`;
   }

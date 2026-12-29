@@ -1,5 +1,6 @@
 import { applyAction, legalActions } from "../../src/engine/actions";
-import { CARD_DEFS, defOf } from "../../src/engine/cards";
+import { defOf } from "../../src/engine/cards";
+import { rulesOf } from "../../src/engine/modes";
 import { nextRandom } from "../../src/engine/rng";
 import { createGame } from "../../src/engine/setup";
 import type {
@@ -12,7 +13,7 @@ import type {
 } from "../../src/engine/types";
 import { viewFor } from "../../src/engine/view";
 import { mustAct } from "../../src/engine/zones";
-import { allCards } from "./helpers";
+import { allCards, player } from "./helpers";
 
 export type Chooser = (view: GameView, rng: number) => Action;
 
@@ -27,8 +28,11 @@ export interface Step extends PlayedAction {
   events: GameEvent[];
 }
 
-export function newGame(seed: number): GameState {
-  return createGame({ mode: "standard", playerIds: ["0", "1"] }, seed);
+/** More than two players is a free-for-all. */
+export function newGame(seed: number, players = 2): GameState {
+  const mode = players > 2 ? "freeForAll" : "standard";
+  const playerIds = Array.from({ length: players }, (_, i) => String(i));
+  return createGame({ mode, playerIds }, seed);
 }
 
 /** Applies one action of a simulated game; throws when it is refused. */
@@ -56,7 +60,7 @@ export function simulate(
   onStep?: (state: GameState) => void,
   maxTurns = 400,
 ): { state: GameState; actions: PlayedAction[] } {
-  let state = newGame(seed);
+  let state = newGame(seed, Object.keys(choose).length);
   let stream = (seed ^ 0x9e3779b9) >>> 0;
   const actions: PlayedAction[] = [];
   while (!state.result && state.turn.number <= maxTurns) {
@@ -76,8 +80,12 @@ export function simulate(
 }
 
 /** Plays recorded actions again, from the start of the game of `seed`. */
-export function replay(seed: number, actions: PlayedAction[]): Step[] {
-  let state = newGame(seed);
+export function replay(
+  seed: number,
+  actions: PlayedAction[],
+  players = 2,
+): Step[] {
+  let state = newGame(seed, players);
   return actions.map((played) => {
     const taken = step(seed, state, played);
     state = taken.after;
@@ -99,9 +107,10 @@ export function randomLegal(view: GameView, rng: number): Action {
   return action;
 }
 
-const ALL_CARDS: CardId[] = CARD_DEFS.flatMap((def) =>
-  Array.from({ length: def.quantity }, (_, i) => `${def.id}#${i + 1}`),
-).sort();
+/** The cards of a game, by number of players. They do not depend on the seed. */
+const CARDS_BY_PLAYERS: ReadonlyMap<number, readonly CardId[]> = new Map(
+  [2, 3, 4, 5, 6].map((n) => [n, allCards(newGame(1, n)).sort()]),
+);
 
 function ensure(condition: boolean, message: string): void {
   if (!condition) throw new Error(message);
@@ -115,14 +124,14 @@ export function checkInvariants(state: GameState): void {
   for (const { id } of state.players) checkSecrecy(state, id);
 }
 
-/** The 110 cards are each in exactly one place. */
+/** The cards of the game are each in exactly one place. */
 function checkCards(state: GameState): void {
+  const expected = CARDS_BY_PLAYERS.get(state.players.length) ?? [];
   const cards = allCards(state).sort();
   ensure(
-    ALL_CARDS.length === 110 &&
-      cards.length === ALL_CARDS.length &&
-      cards.every((card, i) => card === ALL_CARDS[i]),
-    "The zones do not hold each of the 110 cards exactly once",
+    cards.length === expected.length &&
+      cards.every((card, i) => card === expected[i]),
+    `The zones do not hold each of the ${expected.length} cards exactly once`,
   );
   ensure(state.tradeRow.length === 5, "The trade row does not have 5 slots");
 }
@@ -142,11 +151,36 @@ function checkNumbers(state: GameState): void {
     for (const { id } of player.inPlay) count(defOf(id).defense, "Defense");
   }
   // The attack that wins the game may take more authority than is left.
-  for (const { authority } of state.sides) {
+  for (const { authority, players } of state.sides) {
     ensure(Number.isInteger(authority), `Authority: ${authority}`);
-    if (!state.result)
-      ensure(authority > 0, `A side at ${authority} authority still plays`);
+    if (authority > 0) continue;
+    if (state.mode === "freeForAll")
+      for (const id of players) checkOut(state, id);
+    else
+      ensure(
+        state.result !== null,
+        `A side at ${authority} authority still plays`,
+      );
   }
+}
+
+/** A player who is out has left nothing behind, and the game ignores them. */
+function checkOut(state: GameState, out: PlayerId): void {
+  const { hand, deck, discard, inPlay, pendingDiscards } = player(state, out);
+  ensure(
+    hand.length + deck.length + discard.length + inPlay.length === 0,
+    `Player ${out} is out and still holds cards`,
+  );
+  ensure(pendingDiscards === 0, `Player ${out} is out and owes a discard`);
+  ensure(
+    mustAct(state) !== out && state.turn.active !== out,
+    `Player ${out} is out and still plays`,
+  );
+  for (const { id } of state.players)
+    ensure(
+      !rulesOf(state.mode).attackTargets(state, id).includes(out),
+      `Player ${out} is out and can be targeted`,
+    );
 }
 
 /** Who must act can, the others cannot, and nothing else is left undone. */
@@ -176,9 +210,11 @@ function checkSecrecy(state: GameState, viewer: PlayerId): void {
     ),
     ...state.tradeDeck,
   ];
+  // One pass over the view: a search per hidden card is too slow with 240.
+  const named = new Set(seen.match(/"[A-Za-z]+#\d+"/g));
   for (const card of hidden)
     ensure(
-      !seen.includes(`"${card}"`),
+      !named.has(`"${card}"`),
       `The view of player ${viewer} shows ${card}`,
     );
 }

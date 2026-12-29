@@ -1,9 +1,6 @@
 import { expect, test } from "vitest";
 import { applyAction } from "../../src/engine/actions";
-import {
-  attackablePlayers,
-  targetableBases,
-} from "../../src/engine/modes/standard";
+import { attackablePlayers, targetableBases } from "../../src/engine/targets";
 import { act, find, game, player } from "./helpers";
 
 const outpostRefusal = { ok: false, reason: "An outpost is in the way" };

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { applyAction } from "../../src/engine/actions";
-import { rulesOf } from "../../src/engine/modes/standard";
+import { rulesOf } from "../../src/engine/modes";
 import { createGame } from "../../src/engine/setup";
 import type { Action } from "../../src/engine/types";
 import { act, allCards, find, game, player } from "./helpers";

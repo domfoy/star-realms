@@ -89,9 +89,11 @@ export interface TurnState {
   playAll: CardId[] | null; // hand cards still to play
 }
 
+export type GameMode = "standard" | "freeForAll";
+
 /** Plain JSON: it can be saved, compared and cloned. */
 export interface GameState {
-  mode: "standard";
+  mode: GameMode;
   rng: number;
   players: PlayerState[];
   sides: SideState[];
@@ -158,6 +160,7 @@ export type GameEvent =
   | { type: "copied"; player: PlayerId; card: CardId; copyOf: string } // a def id
   | { type: "attacked"; player: PlayerId; target: PlayerId; amount: number }
   | { type: "mustDiscard"; player: PlayerId }
+  | { type: "eliminated"; player: PlayerId }
   | { type: "won"; players: PlayerId[] };
 
 export type ActionResult =
@@ -201,12 +204,18 @@ export interface GameView {
 
 /** Everything that depends on the game mode. */
 export interface ModeRules {
+  /** How many can play. */
+  seats: { min: number; max: number };
+  /** Copies of the 80 trade cards and of the 10 Explorers. */
+  marketCopies(players: number): number;
   setup(
     playerIds: PlayerId[],
     first: PlayerId,
   ): { sides: SideState[]; handSizes: Record<PlayerId, number> };
   /** Hostile, undefeated players; outposts are ignored. */
   attackTargets(state: GameState, attacker: PlayerId): PlayerId[];
+  /** Called once for a player who has just reached 0 authority. */
+  defeated(state: GameState, player: PlayerId, events: GameEvent[]): void;
   nextPlayer(state: GameState): PlayerId;
   winners(state: GameState): PlayerId[] | null;
 }

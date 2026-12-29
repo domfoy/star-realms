@@ -1,5 +1,6 @@
 import { defOf, isShip } from "./cards";
-import { rulesOf, targetableBases } from "./modes/standard";
+import { rulesOf } from "./modes";
+import { targetableBases } from "./targets";
 import type {
   AbilityKind,
   CardId,
