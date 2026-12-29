@@ -60,9 +60,17 @@
   white-space: nowrap;
 }
 
+.opponent__name .icon {
+  margin-right: 0.3em;
+  font-size: 0.8em;
+  vertical-align: -0.05em;
+}
+
+/* Two lines for someone who plays and has to discard, on top of the rest. */
 .opponent__facts {
   display: flex;
-  gap: calc(0.4 * var(--u));
+  flex-wrap: wrap;
+  gap: 0 calc(0.4 * var(--u));
   align-items: center;
   color: #b9c3da;
   font-size: calc(1.15 * var(--u));

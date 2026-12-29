@@ -1,5 +1,6 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
+import type { PlayerId } from "../../src/engine";
 import { createMatch, viewMatch, type MatchState } from "../../src/match/match";
 import { freeForAll, game, player } from "../engine/helpers";
 import { seatsOf, setupOf } from "../match/helpers";
@@ -45,6 +46,21 @@ test("the list names every opponent in turn order, with what matters", () => {
   ]);
   expect(row("Ann")).toHaveProperty("disabled", true);
   expect(row("Computer 3")).toHaveProperty("disabled", false);
+});
+
+test("the row of the player whose turn it is says so", () => {
+  const state = freeForAll(3, {
+    first: "1",
+    basesOf: { "1": ["warWorld"] },
+  });
+  player(state, "1").pendingDiscards = 1;
+  showTable(state, "hcc");
+  expect(names("button", list())).toEqual([
+    "Computer 1: 50 authority, playing, 1 base, protected by an outpost, must discard a card, on display",
+    "Computer 2: 50 authority",
+  ]);
+  expect(within(row("Computer 1")).getByText("Playing")).toBeTruthy();
+  expect(within(row("Computer 2")).queryByText("Playing")).toBeNull();
 });
 
 test("only the one on display has bases and piles on the table", () => {
@@ -170,18 +186,18 @@ test("a base of the one on display can be attacked after a click on the row", as
   ]);
 });
 
-/** Ann, Bob and a computer, at the start of Ann's turn. */
-function annsTurn(): MatchState {
+/** A new match that this player starts, with a seat per letter as in `seatsOf`. */
+function startedBy(first: PlayerId, kinds: string): MatchState {
   for (let seed = 1; seed < 100; seed++) {
-    const seats = seatsOf("hhc");
+    const seats = seatsOf(kinds);
     const match = createMatch(setupOf({ mode: "freeForAll", seed, seats }));
-    if (match.state.turn.active === "0") return match;
+    if (match.state.turn.active === first) return match;
   }
-  throw new Error("Ann never starts");
+  throw new Error(`Nobody starts as ${first}`);
 }
 
 test("the choice survives Pass to…", async () => {
-  const { user } = openApp({ storage: storageWith(annsTurn()) });
+  const { user } = openApp({ storage: storageWith(startedBy("0", "hhc")) });
   const endTurn = async () => {
     await user.click(button("Menu"));
     await user.click(button("End turn now"));
@@ -203,6 +219,29 @@ test("the choice survives Pass to…", async () => {
   await screen.findByRole("heading", { name: "Pass to Ann" });
   await user.click(button("Show my hand"));
   expect(facing()).toEqual(["Computer 1's bases"]);
+});
+
+test("while a computer plays, it is the one on display", async () => {
+  // Not the first of the list, who would be there anyway.
+  const { user } = openApp({
+    storage: storageWith(startedBy("2", "hccc")),
+    computerDelayMs: 1_000_000,
+  });
+  await user.click(button("Continue"));
+  expect(facing()).toEqual(["Computer 2's bases"]);
+  expect(names("button", list())).toEqual([
+    "Computer 1: 50 authority",
+    "Computer 2: 50 authority, playing, on display",
+    "Computer 3: 50 authority",
+  ]);
+  // Looking at someone else does not hide who plays.
+  await user.click(row("Computer 3"));
+  expect(facing()).toEqual(["Computer 3's bases"]);
+  expect(names("button", list())).toEqual([
+    "Computer 1: 50 authority",
+    "Computer 2: 50 authority, playing",
+    "Computer 3: 50 authority, on display",
+  ]);
 });
 
 test("with one opponent there is no list", () => {

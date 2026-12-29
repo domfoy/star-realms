@@ -1,4 +1,5 @@
-/* Short messages, in the free space above the main button. */
+/* Short messages, in the free space above the main button. With several
+   opponents that space is taken: see below. */
 .notices {
   position: fixed;
   z-index: 30;
@@ -21,4 +22,49 @@
   border-radius: 0.5em;
   background: #ffd23f;
   box-shadow: 0 0 0.6em #000;
+}
+
+/* With several opponents: between the played cards and the hand, the only gap
+   that nothing uses. It is as high as one line of text. */
+.board--several ~ .notices {
+  top: calc(36.7 * var(--u));
+  right: calc(17.8 * var(--u));
+  bottom: auto;
+  left: calc(20.1 * var(--u));
+  display: flex;
+  gap: calc(1 * var(--u));
+  justify-content: center;
+  width: auto;
+}
+
+.board--several ~ .notices p {
+  padding: 0 0.6em;
+  box-shadow: none;
+  line-height: calc(1.95 * var(--u));
+  white-space: nowrap;
+}
+
+/* Unless something is open there: then in the corner, under your piles, as the
+   main button is gone or covered. */
+.board--several:has(.choice-panel, .option-choice, .window) ~ .notices,
+.board--several ~ .end-screen ~ .notices {
+  top: auto;
+  right: calc(0.9 * var(--u));
+  bottom: calc(0.9 * var(--u));
+  left: auto;
+  display: grid;
+  gap: calc(0.5 * var(--u));
+  width: calc(16 * var(--u));
+}
+
+.board--several:has(.choice-panel, .option-choice, .window) ~ .notices p,
+.board--several ~ .end-screen ~ .notices p {
+  padding: 0.25em 0.3em;
+  line-height: normal;
+  white-space: normal;
+}
+
+/* What is left beside a window, which is 82u wide. */
+.board--several:has(.window) ~ .notices {
+  width: min(calc(16 * var(--u)), calc(50vw - 42 * var(--u)));
 }

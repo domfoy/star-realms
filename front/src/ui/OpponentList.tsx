@@ -34,6 +34,7 @@ export function OpponentList(props: {
           key={player.id}
           player={player}
           name={names[player.id] ?? ""}
+          active={player.id === game.active}
           onDisplay={player.id === display}
           attackable={canBeAttacked(player, game)}
           onHover={() => onPreview(player.id)}
@@ -50,12 +51,13 @@ export function OpponentList(props: {
 function OpponentRow(props: {
   player: PlayerView;
   name: string;
+  active: boolean;
   onDisplay: boolean;
   attackable: boolean;
   onHover(): void;
   onClick(): void;
 }) {
-  const { player, name, onDisplay, attackable, onHover, onClick } = props;
+  const { player, name, active, onDisplay, attackable } = props;
   const { authority, pendingDiscards } = player;
   const out = isOut(player);
   const bases = player.inPlay.filter(isBase);
@@ -65,6 +67,7 @@ function OpponentRow(props: {
     ? ["out"]
     : [
         `${authority} authority`,
+        active && "playing",
         bases.length > 0 && baseCount,
         isProtected && "protected by an outpost",
         pendingDiscards > 0 && `must discard ${cardCount(pendingDiscards)}`,
@@ -92,16 +95,17 @@ function OpponentRow(props: {
       disabled={out}
       // A finger also "enters", but it has no way to leave.
       onPointerEnter={(event) => {
-        if (event.pointerType === "mouse") onHover();
+        if (event.pointerType === "mouse") props.onHover();
       }}
-      onClick={onClick}
+      onClick={props.onClick}
     >
       <span className="opponent__name">
-        {onDisplay && "▶ "}
+        {onDisplay && <Glyph kind="onDisplay" />}
         {name}
       </span>
       <span className="opponent__facts">
         {out && "Out"}
+        {active && <span>Playing</span>}
         {isProtected && <Glyph kind="shield" />}
         {bases.length > 0 && baseCount}
         {pendingDiscards > 0 && (

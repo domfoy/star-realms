@@ -166,6 +166,7 @@ export type GlyphKind =
   | "more"
   | "target"
   | "shield"
+  | "onDisplay"
   | "check";
 
 const CARD_OUTLINE =
@@ -184,6 +185,7 @@ const GLYPH_SHAPES: Record<GlyphKind, ReactNode> = {
   more: <path d="M4 7h16M4 12h16M4 17h10" />,
   target: <path d="M12 1v7M12 16v7M1 12h7M16 12h7M12 4a8 8 0 1 0 .01 0Z" />,
   shield: <path d={SHIELD} />,
+  onDisplay: <path d="M6 4v16l13-8Z" fill="currentColor" />,
   check: <path d="m4 12.5 5.5 5.5L20 6.5" />,
 };
 
