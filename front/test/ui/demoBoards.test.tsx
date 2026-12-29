@@ -25,6 +25,8 @@ test("there is a board for each situation to look at", () => {
     "three",
     "six",
     "sixCrowded",
+    "history",
+    "sixHistory",
   ]);
 });
 
@@ -58,6 +60,19 @@ test("the menu board has a log of two turns, a scrap heap and a discard to come"
   expect(game.players.some((p) => p.pendingDiscards > 0)).toBe(true);
   expect(game.choice).toBeNull();
 });
+
+test.each([
+  ["history", 2, 13],
+  ["sixHistory", 6, 31],
+])(
+  "%s has %i players and at least %i turns to read",
+  (name, players, turns) => {
+    const { log, game } = boardNamed(name);
+    expect(game.players).toHaveLength(players);
+    expect(log.at(-1)?.turn).toBeGreaterThanOrEqual(turns);
+    expect(game).toMatchObject({ you: "0", active: "0", choice: null });
+  },
+);
 
 test("the crowded board has 10 cards in hand, 12 played and 6 bases a side", () => {
   const players = demoBoards.get("crowded")?.game.players ?? [];

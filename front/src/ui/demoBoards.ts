@@ -1,6 +1,7 @@
 // Demo data, for demo.tsx and the tests only: it never ships. That is why this
 // file, alone in src/ui, may work on a GameState instead of a player's view.
 
+import { chooseAction } from "../ai/chooseAction";
 import {
   defOf,
   needsDecision,
@@ -641,6 +642,36 @@ function menu(): MatchView {
   );
 }
 
+/**
+ * A real match where the computer plays for everyone, stopped once "0" has
+ * played their hand, from turn `fromTurn` on.
+ */
+function simulated(seats: Seat[], seed: number, fromTurn: number): MatchView {
+  const mode = seats.length > 2 ? "freeForAll" : "standard";
+  let match = createMatch({ id: "demo", mode, seed, seats, undo: "turn" });
+  while (!match.state.result) {
+    const { choice, turn } = match.state;
+    const player = choice?.player ?? turn.active;
+    const action = chooseAction(viewMatch(match, player).game);
+    const handPlayed =
+      action.type === "attackPlayer" || action.type === "endTurn";
+    if (turn.active === "0" && turn.number >= fromTurn && !choice && handPlayed)
+      return viewMatch(match, "0");
+    const result = act(match, player, action);
+    if (!result.ok) throw new Error(result.reason);
+    match = result.match;
+  }
+  throw new Error(`The match of seed ${seed} ends before turn ${fromTurn}`);
+}
+
+const SIX_SEATS: Seat[] = [
+  { name: "Player", kind: "human" },
+  ...Array.from(
+    { length: 5 },
+    (_, i): Seat => ({ name: `Computer ${i + 1}`, kind: "computer" }),
+  ),
+];
+
 /** Boards to look at during development, by name. */
 export const demoBoards: ReadonlyMap<string, MatchView> = new Map([
   ["start", start()],
@@ -655,4 +686,6 @@ export const demoBoards: ReadonlyMap<string, MatchView> = new Map([
   ["three", three()],
   ["six", six()],
   ["sixCrowded", sixCrowded()],
+  ["history", simulated(SEATS, 4, 13)],
+  ["sixHistory", simulated(SIX_SEATS, 11, 31)],
 ]);

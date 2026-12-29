@@ -11,6 +11,9 @@ import {
   storageWith,
 } from "./appHelpers";
 
+/** Actions between two looks at the history. */
+const HISTORY_EVERY = 20;
+
 /** Actions played once someone is out. */
 const ACTIONS_AFTER = 30;
 
@@ -34,7 +37,7 @@ const handShown = () =>
  * my hand".
  */
 function secrecyGuard(people: PlayerId[]) {
-  const seen = { hands: new Set<PlayerId>(), pass: 0, computer: 0 };
+  const seen = { hands: new Set<PlayerId>(), pass: 0, computer: 0, history: 0 };
   let present: PlayerId | null = null;
 
   /** The only player whose hand may be in the page, if any. */
@@ -60,6 +63,13 @@ function secrecyGuard(people: PlayerId[]) {
         expect(document.querySelector(".board")).toBeNull();
         return;
       }
+      if (document.querySelector(".history")) {
+        seen.history++;
+        // By kind of card: which copy it was could be followed into a hand.
+        const names = document.querySelectorAll(".history [data-card]");
+        for (const name of names)
+          expect(name.getAttribute("data-card")).toMatch(/#0$/);
+      }
       if (!people.includes(waitingFor(match))) seen.computer++;
       const absent = match.state.players.filter(({ id }) => id !== allowed);
       const hidden = new Set(absent.flatMap(({ hand }) => hand));
@@ -73,6 +83,16 @@ function secrecyGuard(people: PlayerId[]) {
       if (allowed !== null && hand.length > 0) seen.hands.add(allowed);
     },
   };
+}
+
+/** Opens the history over the board, if there is one, then closes it. */
+function lookAtHistory(): void {
+  const opens = document.querySelector(".board__history");
+  if (!opens || document.querySelector(".end-screen")) return;
+  fireEvent.click(opens);
+  const closes = document.querySelector(".history .button");
+  if (!closes) throw new Error("The history did not open");
+  fireEvent.click(closes);
 }
 
 /** What a person can press now, or null while a computer plays. */
@@ -115,11 +135,17 @@ export function playSecretly(kinds: string): void {
   fireEvent.click(button("Continue"));
 
   let end = Infinity;
+  let nextLook = 0;
   for (let step = 0; step < 3000; step++) {
     const { sides, result } = match.state;
     if (end === Infinity && sides.some((side) => side.authority <= 0))
       end = match.actions.length + ACTIONS_AFTER;
     if (result || match.actions.length >= end) break;
+    // Once each time: it closes the amount of an attack, like any click.
+    if (match.actions.length >= nextLook) {
+      lookAtHistory();
+      nextLook = match.actions.length + HISTORY_EVERY;
+    }
     const press = nextPress();
     if (press?.textContent === "Show my hand") guard.confirm(match);
     if (press) fireEvent.click(press);
@@ -132,5 +158,6 @@ export function playSecretly(kinds: string): void {
   // Otherwise the checks above would have had nothing to look at.
   expect([...guard.seen.hands].sort()).toEqual(people);
   expect(guard.seen.pass > 0).toBe(people.length > 1);
+  expect(guard.seen.history).toBeGreaterThan(0);
   expect(guard.seen.computer > 0).toBe(kinds.includes("c"));
 }
