@@ -9,7 +9,7 @@ import {
 } from "../engine";
 import { CardFace } from "./CardFace";
 import { cardCount, mostToPick, questionOf } from "./describe";
-import { opponentsInOrder } from "./display";
+import { hasSeveralOpponents, opponentsInOrder } from "./display";
 import type { Picking } from "./usePicking";
 import "./ChoicePanel.css";
 
@@ -39,8 +39,7 @@ export function ChoicePanel(props: {
   const you = game.players.find((player) => player.id === game.you);
   const discard = you?.discard ?? [];
   const eligible = choice.kind === "pickCards" ? choice.eligible : [];
-  // By the size of the match, so nothing changes when one opponent is left.
-  const several = game.players.length > 2;
+  const several = hasSeveralOpponents(game);
   const aside = cardsAside();
   const isAbove = (card: CardId) =>
     !you?.hand?.includes(card) && !discard.includes(card);

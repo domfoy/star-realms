@@ -15,7 +15,7 @@ import { CardInPlay } from "./CardInPlay";
 import { useCardZoom } from "./CardZoom";
 import { ChoicePanel } from "./ChoicePanel";
 import { namesOf } from "./describe";
-import { opponentsInOrder } from "./display";
+import { hasSeveralOpponents, opponentsInOrder } from "./display";
 import { REPEATS } from "./heldKeys";
 import { Labels } from "./Labels";
 import { MainArea } from "./MainArea";
@@ -59,8 +59,7 @@ export function Board(props: {
   const nameOf = (player: PlayerView) => names[player.id] ?? "";
   const you = players.find((p) => p.id === game.you);
   const opponents = opponentsInOrder(game);
-  // By the size of the match: the list stays when a single opponent is left.
-  const several = players.length > 2;
+  const several = hasSeveralOpponents(game);
 
   const [preview, setPreview] = useState<PlayerId | null>(null);
   const previewed = opponents.find((p) => p.id === preview && !isOut(p));

@@ -12,6 +12,14 @@ export interface Kept {
 
 export const NOTHING_KEPT: Kept = { byPerson: {}, watching: null };
 
+/**
+ * Whether the screens are those for several opponents. By the size of the match:
+ * they stay when a single opponent is left.
+ */
+export function hasSeveralOpponents(game: GameView): boolean {
+  return game.players.length > 2;
+}
+
 /** The other players, in turn order starting after you. */
 export function opponentsInOrder(game: GameView): PlayerView[] {
   const { players, you } = game;
