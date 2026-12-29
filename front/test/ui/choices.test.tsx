@@ -439,9 +439,42 @@ test("a base on display can still be picked on the table", async () => {
   ).toBe("false");
 });
 
-test("a laid out base does not push the panel to the bottom", () => {
-  showTable(destroying({ "1": ["blobWheel"], "2": [] }), "hhh");
+test("to destroy a base among several opponents, the panel opens at the bottom", async () => {
+  const state = destroying({ "1": ["blobWheel"], "2": [] });
+  const { user } = showTable(state, "hhh");
+  expect(position(DESTROY)).toContain("choice-panel--bottom");
+  await user.click(button("Move to the top"));
   expect(position(DESTROY)).toContain("choice-panel--top");
+});
+
+test("laid out bases are upright, as on the table", () => {
+  showTable(destroying({ "1": ["blobWheel"], "2": ["theHive"] }), "hhh");
+  for (const card of laidOut().getAllByRole("button")) {
+    expect(card.classList.contains("card--small")).toBe(true);
+    expect(card.classList.contains("card--sideways")).toBe(false);
+  }
+});
+
+test("with a single opponent left in a free-for-all, bases and authority stay", () => {
+  const state = freeForAll(3, {
+    hand: ["missileMech"],
+    authority: { "2": 0 },
+    basesOf: { "1": ["blobWheel"] },
+  });
+  const { unmount } = showTable(act(state, play("missileMech#1")), "hhh");
+  expect(names("button", laidOut())).toEqual([
+    "Blob Wheel, Blob base, cost 3, can be picked, owned by Bob",
+  ]);
+  unmount();
+  const choice: Choice = {
+    kind: "pickPlayer",
+    player: "0",
+    source: "viper#1",
+    postponable: false,
+    eligible: ["1"],
+  };
+  showTable({ ...state, choice }, "hhh");
+  expect(button("Bob (50)")).toBeTruthy();
 });
 
 test("many bases stay inside the panel", () => {

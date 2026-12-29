@@ -61,17 +61,31 @@
   --card-w: calc(5.6 * var(--u));
 }
 
-/* A base with its owner's name under it, wide enough to read it: a long name
-   takes two lines rather than losing its end. */
+/* Bases as large as on the table. Twelve of them, in two rows, fit without
+   scrolling; a third row shows its top. */
+.choice-panel__cards--bases {
+  max-height: calc(24 * var(--u));
+}
+
+.choice-panel__cards--bases .card {
+  --card-w: calc(6.2 * var(--u));
+}
+
+/* A base with its owner's name under it, as wide as the card. */
 .choice-panel__owned {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: calc(0.3 * var(--u));
-  width: calc(9 * var(--u));
+  width: calc(8.68 * var(--u));
 }
 
+/* Two lines at most: a long name must not make its row taller. */
 .choice-panel__owner {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   max-width: 100%;
   color: #b9c3da;
   font-size: max(calc(1.1 * var(--u)), 11px);

@@ -39,11 +39,14 @@ export function ChoicePanel(props: {
   const you = game.players.find((player) => player.id === game.you);
   const discard = you?.discard ?? [];
   const eligible = choice.kind === "pickCards" ? choice.eligible : [];
+  // By the size of the match, so nothing changes when one opponent is left.
+  const several = game.players.length > 2;
   const aside = cardsAside();
   const isAbove = (card: CardId) =>
-    !you?.hand?.includes(card) && !aside.cards.some((c) => c.card === card);
+    !you?.hand?.includes(card) && !discard.includes(card);
   const atTop = eligible.some(isAbove) === moved;
-  const size = aside.cards.length > LARGE_CARDS ? "small" : "medium";
+  const discardSize = aside.cards.length > LARGE_CARDS ? "small" : "medium";
+  const layout = aside.bases ? "bases" : discardSize;
   const shown = shownCard(choice);
 
   // Once per choice, as soon as nothing is in front. A closing window has given
@@ -61,21 +64,22 @@ export function ChoicePanel(props: {
    */
   function cardsAside(): {
     label: string;
+    bases: boolean;
     cards: { card: CardId; owner?: string }[];
   } {
-    const bases =
-      game.players.length > 2
-        ? opponentsInOrder(game).flatMap(({ id, inPlay }) =>
-            inPlay
-              .filter(({ id: card }) => eligible.includes(card))
-              .map((base) => ({ card: base.id, owner: names[id] })),
-          )
-        : [];
-    if (bases.length > 0)
-      return { label: "Bases you can destroy", cards: bases };
+    const owned = several
+      ? opponentsInOrder(game).flatMap(({ id, inPlay }) =>
+          inPlay
+            .filter(({ id: card }) => eligible.includes(card))
+            .map((base) => ({ card: base.id, owner: names[id] })),
+        )
+      : [];
+    if (owned.length > 0)
+      return { label: "Bases you can destroy", bases: true, cards: owned };
     const discarded = eligible.filter((card) => discard.includes(card));
     return {
       label: "From your discard pile",
+      bases: false,
       cards: discarded.map((card) => ({ card })),
     };
   }
@@ -95,16 +99,18 @@ export function ChoicePanel(props: {
       </div>
       {aside.cards.length > 0 && (
         <div
-          className={`choice-panel__cards choice-panel__cards--${size}`}
+          className={`choice-panel__cards choice-panel__cards--${layout}`}
           role="group"
           aria-label={aside.label}
         >
           {aside.cards.map(({ card, owner }) => {
+            // A base stands as on the table; a discarded card like the others.
             const face = (
               <CardFace
                 key={card}
-                {...{ card, size, owner }}
-                sideways
+                {...{ card, owner }}
+                size={aside.bases ? "small" : discardSize}
+                sideways={!aside.bases}
                 {...picking.propsFor(card)}
               />
             );
@@ -128,7 +134,7 @@ export function ChoicePanel(props: {
       )}
       <div
         className={
-          choice.kind === "pickPlayer" && game.players.length > 2
+          choice.kind === "pickPlayer" && several
             ? "choice-panel__buttons choice-panel__buttons--players"
             : "choice-panel__buttons"
         }
@@ -151,7 +157,7 @@ export function ChoicePanel(props: {
           </button>
         )}
         <Answers
-          {...{ choice, game, names, act }}
+          {...{ choice, game, names, several, act }}
           selected={picking.selected}
         />
       </div>
@@ -169,10 +175,11 @@ function Answers(props: {
   choice: PanelChoice;
   game: GameView;
   names: Record<PlayerId, string>;
+  several: boolean;
   selected: CardId[];
   act: (action: Action) => void;
 }) {
-  const { choice, game, names, selected, act } = props;
+  const { choice, game, names, several, selected, act } = props;
   const answer = (label: string, action: Action, main = false) => (
     <button
       key={label}
@@ -203,7 +210,7 @@ function Answers(props: {
         >
           {names[player]}
           {/* With several to choose from, how they stand matters. */}
-          {game.players.length > 2 &&
+          {several &&
             ` (${game.players.find((p) => p.id === player)?.authority})`}
         </button>
       ));
