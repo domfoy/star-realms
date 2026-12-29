@@ -186,7 +186,7 @@ They are in [Free-for-all: good to know](good-to-know-ffa.md). The first one to 
 
 ## 8. How it was tested
 
-- **1207 automatic tests** take about two minutes. They include whole random games, the computer playing itself, and ten
+- **1209 automatic tests** take about two minutes. They include whole random games, the computer playing itself, and ten
   free-for-alls played on screen to check that nobody sees another hand. Those ten are the slowest, so they are in two
   files, which run side by side.
 - **Full games in Chrome**, on the development server and on the production build. For free-for-all, a script played one

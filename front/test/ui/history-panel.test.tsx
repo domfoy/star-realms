@@ -115,6 +115,23 @@ test.each(["the board", "Close"])(
   },
 );
 
+test.each(["Close", "End turn"])(
+  "nor does a slow double click on %s end the turn",
+  (where) => {
+    vi.useFakeTimers();
+    const { act: sent } = showBoard(game({ hand: [] }));
+    open();
+    fireEvent.click(button(where), { detail: 1 });
+    expect(panel()).toBeNull();
+    // Slower than most, but still a double click for the system.
+    flush(() => vi.advanceTimersByTime(450));
+    fireEvent.click(button("End turn"), { detail: 2 });
+    expect(sent).not.toHaveBeenCalled();
+    fireEvent.click(button("End turn"), { detail: 1 });
+    expect(sent).toHaveBeenCalledTimes(1);
+  },
+);
+
 test("a double click on History leaves it open", () => {
   showBoard(game({ hand: ["scout"] }));
   open();

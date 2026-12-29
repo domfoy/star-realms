@@ -25,10 +25,10 @@ export function useSendOnce(position: string) {
   };
 
   /** For a click that sends nothing, but uncovers something else. */
-  const guardSecondClick = () => remember(lastSent, {}, DOUBLE_CLICK);
+  const guardSecondClick = () => remember(lastSent, {}, SLOW_DOUBLE_CLICK);
 
   const send = (run: () => void) => {
-    if (trySend(run)) guardSecondClick();
+    if (trySend(run)) remember(lastSent, {}, DOUBLE_CLICK);
   };
 
   /** For undo and redo: each click of a fast series counts. */
