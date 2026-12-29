@@ -70,8 +70,15 @@ export function AttackButton(props: {
       </div>
     );
 
+  // Held to the limits here: the buttons stay clickable there.
   const change = (by: number) =>
-    setOpen((now) => now && { ...now, amount: now.amount + by });
+    setOpen(
+      (now) =>
+        now && {
+          ...now,
+          amount: Math.min(most, Math.max(1, now.amount + by)),
+        },
+    );
   const label =
     amount === null ? `Attack ${name}` : `Send ${amount} to ${name}`;
   const press = (event: MouseEvent) => {
@@ -98,7 +105,8 @@ export function AttackButton(props: {
             type="button"
             className="button"
             aria-label="Less"
-            disabled={amount <= 1}
+            // Not `disabled`: the keyboard would lose its place.
+            aria-disabled={amount <= 1}
             onClick={() => change(-1)}
           >
             −
@@ -108,7 +116,7 @@ export function AttackButton(props: {
             type="button"
             className="button"
             aria-label="More"
-            disabled={amount >= most}
+            aria-disabled={amount >= most}
             onClick={() => change(1)}
           >
             +

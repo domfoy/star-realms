@@ -70,11 +70,14 @@
   background: #1f4fb8;
 }
 
-.button:hover:enabled {
+.button:hover:enabled:not([aria-disabled="true"]) {
   filter: brightness(1.25);
 }
 
-.button:disabled {
+/* `aria-disabled` looks the same: it is for a button that must keep the
+   keyboard. */
+.button:disabled,
+.button[aria-disabled="true"] {
   border-color: #3a4256;
   background: #121a30;
   color: #7f8aa8;

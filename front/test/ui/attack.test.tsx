@@ -26,7 +26,9 @@ const main = () => {
 };
 const row = (name: string) =>
   area("Opponents").getByRole("button", { name: new RegExp(`^${name}:`) });
-const isDisabled = (name: string) => button(name).hasAttribute("disabled");
+// Not `disabled`, which would drop the keyboard's focus.
+const isDisabled = (name: string) =>
+  button(name).getAttribute("aria-disabled") === "true";
 
 /** Ann, Bob and a computer: Ann's turn, with Bob on display. */
 const threePlayers = (
@@ -92,6 +94,28 @@ test("More takes back a Less, up to the start", async () => {
   expect(main()).toBe("Send 2 to Bob");
   expect(isDisabled("Less")).toBe(false);
 });
+
+test.each([
+  { name: "Less", amount: 1 },
+  { name: "More", amount: 3 },
+])(
+  "$name at its limit does nothing and keeps the keyboard",
+  async ({ name, amount }) => {
+    const { act, user } = show(threePlayers(3));
+    await user.click(button("Attack Bob"));
+    button(name).focus();
+    hold("Enter", 20);
+    hold(" ", 0);
+    await user.click(button(name));
+    expect(main()).toBe(`Send ${amount} to Bob`);
+    expect(button(name).hasAttribute("disabled")).toBe(false);
+    expect(isDisabled(name)).toBe(true);
+    expect(document.activeElement).toBe(button(name));
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(button("Attack Bob"));
+    expect(act).not.toHaveBeenCalled();
+  },
+);
 
 test("never more than what knocks the player out", async () => {
   const { sent, user } = playTable(threePlayers(9, { authority: { "1": 7 } }));
