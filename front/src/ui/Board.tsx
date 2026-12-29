@@ -18,6 +18,7 @@ import { namesOf } from "./describe";
 import { opponentsInOrder } from "./display";
 import { REPEATS } from "./heldKeys";
 import { Labels } from "./Labels";
+import { MainArea } from "./MainArea";
 import { MainButton } from "./MainButton";
 import { Market, type Offered } from "./Market";
 import { Menu, PileWindow } from "./Menu";
@@ -28,7 +29,6 @@ import { OpponentTop } from "./OpponentTop";
 import { OptionChoice } from "./OptionChoice";
 import { PlayerPanel } from "./PlayerPanel";
 import { PlayerPiles } from "./PlayerPiles";
-import { useKeptFocus } from "./useKeptFocus";
 import { usePicking } from "./usePicking";
 import { useSendOnce } from "./useSendOnce";
 import { useUndoKeys } from "./useUndoKeys";
@@ -89,7 +89,6 @@ export function Board(props: {
   const redo = () => sendInSeries(handlers.redo);
   const pressMain = (event: MouseEvent, label: string, action: Action) =>
     sendFromMainButton(event, label, () => handlers.act(action));
-  const mainFocus = useKeptFocus(".main-button");
   const windowOpen = open !== null || abilitiesOf !== null;
 
   useUndoKeys({ enabled: !windowOpen, canUndo, canRedo, undo, redo });
@@ -218,7 +217,7 @@ export function Board(props: {
           <p className="board__playing">{names[game.waitingFor]} is playing</p>
         )}
       </section>
-      <div className="board__main" {...mainFocus}>
+      <MainArea>
         {several && game.mainButton === "attack" ? (
           <AttackButton
             {...{ game, names, display, position, mayOpen }}
@@ -227,7 +226,7 @@ export function Board(props: {
         ) : (
           <MainButton game={game} onPress={pressMain} />
         )}
-      </div>
+      </MainArea>
       <div className="board__undo" {...REPEATS}>
         <button
           type="button"

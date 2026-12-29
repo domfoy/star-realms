@@ -131,7 +131,7 @@ test("protected, with someone else to attack: Pick a target, and End turn above"
     threePlayers(3, { basesOf: { "1": ["warWorld"] } }),
   );
   expect(main()).toBe("Pick a target");
-  expect(isDisabled("Pick a target")).toBe(true);
+  expect(button("Pick a target").getAttribute("aria-disabled")).toBe("true");
   await user.click(button("Pick a target"));
   expect(act).not.toHaveBeenCalled();
   await user.click(button("End turn"));
@@ -370,4 +370,87 @@ test("the keyboard stays on the button after the first press", async () => {
     { type: "attackPlayer", target: "1", amount: 2 },
   ]);
   expect(document.activeElement).toBe(button("End turn"));
+});
+
+/** Ann has a Scout to play, and only War World to attack Bob through. */
+const behindWarWorld = () =>
+  threePlayers(4, { hand: ["scout"], basesOf: { "1": ["warWorld"] } });
+
+test("the keyboard stays on Pick a target, which does nothing", async () => {
+  const { sent, user } = playTable(behindWarWorld());
+  mainButton()?.focus();
+  await user.keyboard("{Enter}");
+  expect(document.activeElement).toBe(button("Pick a target"));
+  await user.keyboard("{Enter}");
+  await user.keyboard(" ");
+  await user.click(button("Pick a target"));
+  expect(sent.mock.calls).toEqual([[{ type: "playAll" }]]);
+  expect(document.activeElement).toBe(button("Pick a target"));
+});
+
+test("the keyboard stays there too after knocking a player out", async () => {
+  const state = freeForAll(4, {
+    combat: 9,
+    authority: { "1": 7 },
+    basesOf: { "2": ["warWorld"] },
+  });
+  const { user } = playBoard(tableOf(state, "hhcc"));
+  mainButton()?.focus();
+  await user.keyboard("{Enter}{Enter}");
+  expect(document.activeElement).toBe(button("Pick a target"));
+});
+
+// Focus that has left the main button must not come back by itself: the next
+// Enter would end the turn.
+
+test("a base attacked with the keyboard does not send the focus to End turn", async () => {
+  const { sent, user } = playTable(behindWarWorld());
+  mainButton()?.focus();
+  await user.keyboard("{Enter}");
+  area("Bob's bases").getByRole("button").focus();
+  await user.keyboard("{Enter}");
+  expect(main()).toBe("End turn");
+  expect(document.activeElement).toBe(document.body);
+  await user.keyboard("{Enter}");
+  expect(sent.mock.calls).toEqual([
+    [{ type: "playAll" }],
+    [{ type: "attackBase", card: "warWorld#1" }],
+  ]);
+});
+
+test("nor does a choice, once answered", async () => {
+  const { user } = playTable(threePlayers(0, { hand: ["tradeBot", "scout"] }));
+  mainButton()?.focus();
+  await user.keyboard("{Enter}");
+  button("None").focus();
+  await user.keyboard("{Enter}");
+  expect(mainButton()).not.toBeNull();
+  expect(document.activeElement).not.toBe(mainButton());
+});
+
+test("nor does the turn of a computer, once over", async () => {
+  const state = threePlayers(0);
+  const view = viewMatch(tableOf(state, "hhc"), "0");
+  const { update, user } = showView(view);
+  mainButton()?.focus();
+  await user.keyboard("{Enter}");
+  update(view, true);
+  expect(mainButton()).toBeNull();
+  update(view, false);
+  expect(main()).toBe("End turn");
+  expect(document.activeElement).toBe(document.body);
+});
+
+test("nor does a window that was opened and closed", async () => {
+  const state = threePlayers(4);
+  const { update, user } = show(state);
+  mainButton()?.focus();
+  button("Menu").focus();
+  await user.keyboard("{Enter}");
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(button("Menu"));
+  button("Menu").blur();
+  update(viewMatch(tableOf(threePlayers(0), "hhc"), "0"));
+  expect(main()).toBe("End turn");
+  expect(document.activeElement).toBe(document.body);
 });

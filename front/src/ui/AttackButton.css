@@ -8,9 +8,28 @@
 }
 
 /* As high as a finger needs, and no more than what is free under the piles. */
-.attack__amount .button,
-.attack .attack__end-turn {
+.attack__amount .button {
   min-height: max(calc(4.6 * var(--u)), 44px);
+}
+
+/* Less to see than the main button. What a finger can hit goes further than
+   its border: 44px high on a phone. */
+.attack .attack__end-turn {
+  position: relative;
+  align-self: center;
+  width: 60%;
+  padding: 0;
+  border-color: #5d6a8c;
+  background: none;
+  color: #b9c3da;
+  font-size: max(calc(1.2 * var(--u)), 12px);
+  font-weight: 600;
+}
+
+.attack__end-turn::after {
+  position: absolute;
+  inset: -7px 0 -4px;
+  content: "";
 }
 
 .attack__amount {

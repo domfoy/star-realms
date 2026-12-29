@@ -62,7 +62,8 @@ export function AttackButton(props: {
         <button
           type="button"
           className="main-button main-button--pick"
-          disabled
+          // Not `disabled`: the keyboard would lose its place.
+          aria-disabled
         >
           Pick a target
         </button>
