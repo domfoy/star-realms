@@ -9,6 +9,7 @@ import {
 } from "../engine";
 import { CardFace } from "./CardFace";
 import { cardCount, mostToPick, questionOf } from "./describe";
+import { opponentsInOrder } from "./display";
 import type { Picking } from "./usePicking";
 import "./ChoicePanel.css";
 
@@ -38,10 +39,11 @@ export function ChoicePanel(props: {
   const you = game.players.find((player) => player.id === game.you);
   const discard = you?.discard ?? [];
   const eligible = choice.kind === "pickCards" ? choice.eligible : [];
+  const aside = cardsAside();
   const isAbove = (card: CardId) =>
-    !you?.hand?.includes(card) && !discard.includes(card);
+    !you?.hand?.includes(card) && !aside.cards.some((c) => c.card === card);
   const atTop = eligible.some(isAbove) === moved;
-  const discarded = eligible.filter((card) => discard.includes(card));
+  const size = aside.cards.length > LARGE_CARDS ? "small" : "medium";
   const shown = shownCard(choice);
 
   // Once per choice, as soon as nothing is in front. A closing window has given
@@ -52,6 +54,31 @@ export function ChoicePanel(props: {
     tookFocus.current = true;
     panel.current?.focus();
   }, [covered]);
+
+  /**
+   * The cards to pick that the panel shows itself: your discarded ones or, with
+   * several opponents, their bases, as only one opponent's are on the table.
+   */
+  function cardsAside(): {
+    label: string;
+    cards: { card: CardId; owner?: string }[];
+  } {
+    const bases =
+      game.players.length > 2
+        ? opponentsInOrder(game).flatMap(({ id, inPlay }) =>
+            inPlay
+              .filter(({ id: card }) => eligible.includes(card))
+              .map((base) => ({ card: base.id, owner: names[id] })),
+          )
+        : [];
+    if (bases.length > 0)
+      return { label: "Bases you can destroy", cards: bases };
+    const discarded = eligible.filter((card) => discard.includes(card));
+    return {
+      label: "From your discard pile",
+      cards: discarded.map((card) => ({ card })),
+    };
+  }
 
   return (
     <section
@@ -66,21 +93,32 @@ export function ChoicePanel(props: {
         )}
         <h2 id={questionId}>{questionOf(choice, game)}</h2>
       </div>
-      {discarded.length > 0 && (
+      {aside.cards.length > 0 && (
         <div
-          className={`choice-panel__cards choice-panel__cards--${discarded.length > LARGE_CARDS ? "small" : "medium"}`}
+          className={`choice-panel__cards choice-panel__cards--${size}`}
           role="group"
-          aria-label="From your discard pile"
+          aria-label={aside.label}
         >
-          {discarded.map((card) => (
-            <CardFace
-              key={card}
-              card={card}
-              size={discarded.length > LARGE_CARDS ? "small" : "medium"}
-              sideways
-              {...picking.propsFor(card)}
-            />
-          ))}
+          {aside.cards.map(({ card, owner }) => {
+            const face = (
+              <CardFace
+                key={card}
+                {...{ card, size, owner }}
+                sideways
+                {...picking.propsFor(card)}
+              />
+            );
+            if (owner === undefined) return face;
+            return (
+              <div key={card} className="choice-panel__owned">
+                {face}
+                {/* The card's name says it to screen readers. */}
+                <span className="choice-panel__owner" aria-hidden="true">
+                  {owner}
+                </span>
+              </div>
+            );
+          })}
         </div>
       )}
       {shown !== null && (
@@ -88,7 +126,13 @@ export function ChoicePanel(props: {
           <CardFace card={shown} size="medium" />
         </div>
       )}
-      <div className="choice-panel__buttons">
+      <div
+        className={
+          choice.kind === "pickPlayer" && game.players.length > 2
+            ? "choice-panel__buttons choice-panel__buttons--players"
+            : "choice-panel__buttons"
+        }
+      >
         <button
           type="button"
           className="button choice-panel__move"
@@ -106,7 +150,10 @@ export function ChoicePanel(props: {
             Later
           </button>
         )}
-        <Answers {...{ choice, names, act }} selected={picking.selected} />
+        <Answers
+          {...{ choice, game, names, act }}
+          selected={picking.selected}
+        />
       </div>
     </section>
   );
@@ -120,11 +167,12 @@ function shownCard(choice: PanelChoice): CardId | null {
 
 function Answers(props: {
   choice: PanelChoice;
+  game: GameView;
   names: Record<PlayerId, string>;
   selected: CardId[];
   act: (action: Action) => void;
 }) {
-  const { choice, names, selected, act } = props;
+  const { choice, game, names, selected, act } = props;
   const answer = (label: string, action: Action, main = false) => (
     <button
       key={label}
@@ -154,6 +202,9 @@ function Answers(props: {
           onClick={() => act({ type: "pickPlayer", player })}
         >
           {names[player]}
+          {/* With several to choose from, how they stand matters. */}
+          {game.players.length > 2 &&
+            ` (${game.players.find((p) => p.id === player)?.authority})`}
         </button>
       ));
     case "pickCards": {

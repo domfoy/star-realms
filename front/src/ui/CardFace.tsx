@@ -51,16 +51,18 @@ export function CardFace(props: {
   selected?: boolean;
   dimmed?: boolean;
   only?: Effect[];
+  /** Said with the name, where two players can have the same card. */
+  owner?: string;
   onClick?: () => void;
 }) {
   const { card, size, sideways, glow = "none", selected, onClick } = props;
-  const { only } = props;
+  const { only, owner } = props;
   const def = defOf(card);
   const small = size === "small";
   const textId = useId();
   const name = only
     ? `${def.name}: ${effectText(only)}`
-    : `${def.name}, ${def.faction} ${kindOfCard(def)}, cost ${def.cost}${GLOW_NAMES[glow]}`;
+    : `${def.name}, ${def.faction} ${kindOfCard(def)}, cost ${def.cost}${GLOW_NAMES[glow]}${owner === undefined ? "" : `, owned by ${owner}`}`;
   const className = [
     "card",
     `card--${size}`,

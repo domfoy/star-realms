@@ -1,7 +1,13 @@
 import { screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import type { Action, Choice, GameState } from "../../src/engine";
-import { act, game, player, type GamePatch } from "../engine/helpers";
+import {
+  act,
+  freeForAll,
+  game,
+  player,
+  type GamePatch,
+} from "../engine/helpers";
 import {
   area,
   clickable,
@@ -10,6 +16,7 @@ import {
   names,
   playBoard,
   showBoard,
+  showTable,
 } from "./helpers";
 
 const play = (card: string): Action => ({ type: "playCard", card });
@@ -375,4 +382,99 @@ test("a whole choice on a real match, and a fresh selection for the next one", a
     { type: "pickCards", cards: ["viper#1"] },
     play("supplyBot#1"),
   ]);
+});
+
+/** Ann plays Missile Mech against these bases, by player. */
+const destroying = (basesOf: Record<string, string[]>, first = "0") =>
+  act(
+    freeForAll(Object.keys(basesOf).length + 1, {
+      first,
+      hand: ["missileMech"],
+      basesOf,
+    }),
+    play("missileMech#1"),
+  );
+
+const DESTROY = "Destroy target base";
+const BASES = "Bases you can destroy";
+const laidOut = () =>
+  within(panel(DESTROY).getByRole("group", { name: BASES }));
+
+test("several opponents: the panel lays out every base that can be destroyed, with its owner", async () => {
+  const state = destroying({ "1": ["blobWheel"], "2": ["blobWheel"] });
+  const { act: sent, user, view } = showTable(state, "hhh");
+  expect(names("button", laidOut())).toEqual([
+    "Blob Wheel, Blob base, cost 3, can be picked, owned by Bob",
+    "Blob Wheel, Blob base, cost 3, can be picked, owned by Cy",
+  ]);
+  expect(laidOut().getByText("Bob")).toBeTruthy();
+  expect(laidOut().getByText("Cy")).toBeTruthy();
+  await user.click(cardButton(laidOut(), /owned by Cy$/));
+  await user.click(button("Blob Wheel"));
+  const action = { type: "pickCards", cards: ["blobWheel#2"] };
+  expect(sent.mock.calls).toEqual([[action]]);
+  expect(view.game.legal).toContainEqual(action);
+});
+
+test("the bases are in turn order starting after you", () => {
+  const state = destroying(
+    { "0": ["blobWheel"], "2": ["barterWorld"], "3": ["theHive"] },
+    "1",
+  );
+  showTable(state, "hhhh", "1");
+  const owners = names("button", laidOut()).map((n) => n?.split(" by ")[1]);
+  expect(owners).toEqual(["Cy", "Dee", "Ann"]);
+});
+
+test("a base on display can still be picked on the table", async () => {
+  const state = destroying({ "1": ["blobWheel"], "2": ["blobWheel"] });
+  const { user } = showTable(state, "hhh");
+  const onTable = cardButton(area("Bob's bases"), /^Blob Wheel/);
+  await user.click(onTable);
+  expect(onTable.getAttribute("aria-pressed")).toBe("true");
+  const inPanel = cardButton(laidOut(), /owned by Bob$/);
+  expect(inPanel.getAttribute("aria-pressed")).toBe("true");
+  expect(
+    cardButton(laidOut(), /owned by Cy$/).getAttribute("aria-pressed"),
+  ).toBe("false");
+});
+
+test("a laid out base does not push the panel to the bottom", () => {
+  showTable(destroying({ "1": ["blobWheel"], "2": [] }), "hhh");
+  expect(position(DESTROY)).toContain("choice-panel--top");
+});
+
+test("many bases stay inside the panel", () => {
+  const four = ["blobWheel", "barterWorld", "theHive", "blobWorld"];
+  const state = destroying({ "1": four, "2": four, "3": four });
+  showTable(state, "hhhh");
+  const cards = laidOut().getAllByRole("button");
+  expect(cards).toHaveLength(12);
+  expect(cards.every((c) => c.classList.contains("card--small"))).toBe(true);
+});
+
+test("in 1v1 bases are picked on the board only", () => {
+  const state = act(
+    game({ hand: ["missileMech"], enemyBases: ["blobWheel"] }),
+    play("missileMech#1"),
+  );
+  showBoard(state);
+  expect(screen.queryByRole("group", { name: BASES })).toBeNull();
+  expect(panel(DESTROY).queryByLabelText(/^Blob Wheel/)).toBeNull();
+});
+
+test("choosing who discards names each opponent and their authority", async () => {
+  const state = freeForAll(3, { authority: { "2": 32 } });
+  const choice: Choice = {
+    kind: "pickPlayer",
+    player: "0",
+    source: "viper#1",
+    postponable: false,
+    eligible: ["1", "2"],
+  };
+  const { act: sent, user } = showTable({ ...state, choice }, "hhh");
+  const inside = panel("Choose who discards a card");
+  expect(inside.getByRole("button", { name: "Bob (50)" })).toBeTruthy();
+  await user.click(inside.getByRole("button", { name: "Cy (32)" }));
+  expect(sent.mock.calls).toEqual([[{ type: "pickPlayer", player: "2" }]]);
 });
