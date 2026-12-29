@@ -28,21 +28,26 @@ test.each([3, 4, 5, 6])(
   120_000,
 );
 
-test("no place in turn order is mostly the first one out", () => {
+test("no seat or place in turn order is mostly the first one out", () => {
   const computers = Object.fromEntries(
     Array.from({ length: 6 }, (_, i) => [String(i), chooseAction]),
   );
-  const firstOut = [0, 0, 0, 0, 0, 0];
+  // By seat as well: a random starter hides a tie broken by seat.
+  const bySeat = [0, 0, 0, 0, 0, 0];
+  const byPlace = [0, 0, 0, 0, 0, 0];
   for (const seed of seeds.slice(0, 100)) {
     const starter = Number(newGame(seed, 6).turn.active);
     let out: number | undefined;
     simulate(seed, computers, (state) => {
       if (out !== undefined) return;
       const seat = state.sides.findIndex((side) => side.authority <= 0);
-      if (seat >= 0) out = (seat - starter + 6) % 6;
+      if (seat >= 0) out = seat;
     });
     if (out === undefined) throw new Error(`Seed ${seed}: nobody is out`);
-    firstOut[out] = (firstOut[out] ?? 0) + 1;
+    const place = (out - starter + 6) % 6;
+    bySeat[out] = (bySeat[out] ?? 0) + 1;
+    byPlace[place] = (byPlace[place] ?? 0) + 1;
   }
-  expect(Math.max(...firstOut), String(firstOut)).toBeLessThanOrEqual(33);
+  const counts = `by seat ${bySeat}, by place ${byPlace}`;
+  expect(Math.max(...bySeat, ...byPlace), counts).toBeLessThanOrEqual(33);
 }, 120_000);
