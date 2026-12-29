@@ -548,6 +548,55 @@ describe("several opponents", () => {
     });
   });
 
+  test("it destroys a plain base of the leader before a dearer one elsewhere", () => {
+    const state = freeForAll(3, {
+      combat: 5,
+      tradeRow: [],
+      authority: { "1": 20, "2": 40 },
+      basesOf: { "1": ["theHive"], "2": ["blobWheel"] },
+    });
+    expect(choose(state)).toEqual({
+      type: "attackBase",
+      card: find(state, "blobWheel"),
+    });
+  });
+
+  test("a leader behind an outpost: the plain base of the next target goes", () => {
+    const state = freeForAll(4, {
+      combat: 5,
+      tradeRow: [],
+      authority: { "1": 40, "2": 30, "3": 20 },
+      basesOf: {
+        "1": ["royalRedoubt"],
+        "2": ["blobWheel"],
+        "3": ["theHive"],
+      },
+    });
+    expect(choose(state)).toEqual({
+      type: "attackBase",
+      card: find(state, "blobWheel"),
+    });
+  });
+
+  test.each([
+    // An outpost elsewhere goes before a plain base of the leader.
+    [["tradingPost"], ["theHive"], "tradingPost"],
+    // The leader's outpost goes before a dearer one elsewhere.
+    [["defenseCenter"], ["tradingPost"], "tradingPost"],
+  ])(
+    "asked to destroy, with %j and the leader's %j, it takes %s",
+    (other, leader, destroyed) => {
+      const state = playAll(
+        freeForAll(3, {
+          hand: ["missileMech"],
+          authority: { "1": 20, "2": 40 },
+          basesOf: { "1": other, "2": leader },
+        }),
+      );
+      expect(choose(state)).toEqual(picked(state, destroyed));
+    },
+  );
+
   test("it scraps for the leader's outpost before a weaker one elsewhere", () => {
     const state = freeForAll(3, {
       bases: ["portOfCall"],

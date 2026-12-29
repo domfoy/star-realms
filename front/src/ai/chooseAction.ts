@@ -125,13 +125,16 @@ function cardsToPick(
           )
         : [];
       if (inTheWay.length > 0) return inTheWay.slice(0, max);
-      const leaders = basesOf(byThreat(view).slice(0, 1)).filter((card) =>
-        eligible.includes(card),
-      );
-      return mostExpensiveFirst(
-        view,
-        leaders.length > 0 ? leaders : eligible,
-      ).slice(0, max);
+      // The leader's outposts, then any outpost, then the target's plain bases.
+      const enemies = byThreat(view);
+      const preferred = [
+        enemies.slice(0, 1).flatMap(outpostsOf),
+        enemies.flatMap(outpostsOf),
+        basesOf(openTargetOf(enemies)),
+      ]
+        .map((bases) => eligible.filter((card) => bases.includes(card)))
+        .find((bases) => bases.length > 0);
+      return mostExpensiveFirst(view, preferred ?? eligible).slice(0, max);
     }
     case "acquireFree":
     case "copyShip":
@@ -329,7 +332,8 @@ function cardsForSale(view: GameView): CardId[] {
 
 /**
  * Outposts first: one that is affordable, or a scrap ability that deals with
- * one. Then the other bases. At each step, the leader's before anyone's.
+ * one, the leader's before anyone's. Then the other bases, those of the player
+ * about to be attacked first.
  */
 function attackBases(view: GameView): Action | undefined {
   const enemies = byThreat(view);
@@ -341,7 +345,7 @@ function attackBases(view: GameView): Action | undefined {
     attackBase(view, outposts) ??
     scrapForOutpost(view, leaderOutposts) ??
     scrapForOutpost(view, outposts) ??
-    attackBase(view, basesOf(leader)) ??
+    attackBase(view, basesOf(openTargetOf(enemies))) ??
     attackBase(view, basesOf(enemies))
   );
 }
@@ -481,6 +485,11 @@ function byThreat(view: GameView): PlayerView[] {
   return opponentsOf(view).sort(
     (a, b) => b.authority - a.authority || turnsAway(a) - turnsAway(b),
   );
+}
+
+/** The first of these that no outpost protects, if any. */
+function openTargetOf(enemies: PlayerView[]): PlayerView[] {
+  return enemies.filter((p) => outpostsOf(p).length === 0).slice(0, 1);
 }
 
 function basesOf(players: PlayerView[]): CardId[] {
