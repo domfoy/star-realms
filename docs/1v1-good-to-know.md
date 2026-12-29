@@ -158,26 +158,8 @@ to a player who is out are those of free-for-all.
 
 ### Traps met with free-for-all
 
-- **Only `whatToShow()` in [shown.ts](../front/src/match/shown.ts) decides whose hand is on screen.** A mode must not
-  get round it. Ten mixes of people and computers are played against it, by
-  [secrecy.test.tsx](../front/test/ui/secrecy.test.tsx) and
-  [secrecy-people.test.tsx](../front/test/ui/secrecy-people.test.tsx).
-- **The board is remounted when a hand appears or goes away** (its `key` in [App.tsx](../front/src/ui/App.tsx)).
-  Without that, an enlarged card of the hand stayed in the page for a moment after the turn. So an open menu closes
-  then, and what must survive, such as the opponent on display, is kept above the board.
-- **Views arrive one seat after the other.** [useMatch.ts](../front/src/match/useMatch.ts) waits for all of them, or
-  two positions would mix.
-- **A `MutationObserver` misses a card that stays too long**, since nothing changes. The tests look at the page after
-  each React commit instead (`onCommit` of `openApp()`).
-- **Undo stops at a knock-out**, as at the end of a turn: the loser's hand and deck have just become public.
-- **A player who is out stays in the match**, in `players` and in the list. Use `isOut()`, and do not count players to
-  know who is left.
-- **Count unfairness by seat, not only by place in turn order.** The old computer knocked the first seat out first in
-  276 of 300 games, and turn order hid it.
-- **The main button is not always the same element with several opponents.**
-  [MainArea.tsx](../front/src/ui/MainArea.tsx) keeps the keyboard on it. "Pick a target" is `aria-disabled`, because a
-  disabled button loses the focus.
-- **Names can have 20 wide letters.** Look at `/demo.html?board=sixCrowded` after any change of the layout.
+They are in [Free-for-all: good to know](good-to-know-ffa.md). The first one to read is who may see
+[a hand on screen](good-to-know-ffa.md#3-whose-hand-is-on-screen): a mode must not get round it.
 
 ## 6. Before playing online
 
