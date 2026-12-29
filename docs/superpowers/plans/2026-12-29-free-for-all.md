@@ -195,7 +195,7 @@ test.each([[3, 15, true], [3, 16, false], [6, 30, true], [6, 31, false]])(
   "with %i players on turn %i, buying an Explorer is %s", () => {});  // only the Explorer is affordable
 ```
 
-Self-play: for 3, 4, 5 and 6 players, seeds 1 to 50, `checkInvariants` after every action, `result` is not null. Fairness: over seeds 1 to 100 with six computers, count which place in turn order (0 = who started) is out first; no count exceeds 33. Strength: one computer among three random players, its seat being `seed % 4`, wins at least 75 of 100 games.
+Self-play: for 3, 4, 5 and 6 players, seeds 1 to 50, `checkInvariants` after every action, `result` is not null. Fairness: over seeds 1 to 100 with six computers, count which seat, and which place in turn order (0 = who started), is out first; no count exceeds 33. Strength: one computer among three random players, its seat being `seed % 4`, wins at least 75 of 100 games.
 
 - [ ] **Step 2: Run** `npx vitest run test/ai`. Expected: the new targeting tests FAIL.
 - [ ] **Step 3: Implement.** Keep `opponentsOf` (weakest first) for `planWin`. Add `byThreat(view: GameView): PlayerView[]`: undefeated opponents, most authority first, ties by distance in turn order after you.

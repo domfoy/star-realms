@@ -152,12 +152,14 @@ The rule has one sentence: **a hand is on screen only when its owner is known to
 
 The computer plays as today, with these changes:
 
-- **Who to attack (call).** Someone it can knock out this turn, if any. Otherwise the player with the most authority; if tied, the next one after it in turn order. If outposts protect that player, it takes the next one in the same order. The same choice applies to discards. Today it always picks the weakest, which is fine with one opponent but not with more. 60 simulated games with six computers each:
+- **Who to attack (call).** Someone it can knock out this turn, if any. Otherwise the player with the most authority; if tied, the next one after it in turn order. If outposts protect that player, it takes the next one in the same order. The same choice applies to discards. Today it always picks the weakest, and the first seat if tied, which is fine with one opponent but not with more. 300 games on the finished rules, with six computers each:
 
-  | Target | First player out | Who that is |
+  | Target | First player out (median) | Who that is |
   |---|---|---|
-  | The weakest (today) | round 6 | The player after the first, in 34 of 60 games; the first and the last, never |
-  | The leader (chosen) | round 12 | Spread over all seats |
+  | The weakest (before) | round 6 | The first seat in 276 of 300 games |
+  | The leader (chosen) | round 13 | Spread over all seats: 32 to 64 games each |
+
+  (Corrected on 2026-12-29: the first version of this table came from a simulation that broke ties in turn order, which the computer did not do.)
 
 - **Bases:** as today, all outposts it can afford, then all other bases, then the player. Within each step, those of its target come first **(call)**.
 - **Explorers** are bought during its first 5 turns, not during the first 10 turns of the match.
@@ -200,7 +202,7 @@ As in 1v1. In addition:
 
 - **Rules:** one test per point of section 4: hand sizes, decks, splitting combat, each place the cards of a knocked-out player leave, turns skipped, discards forgotten, no undo past a knock-out, the winner.
 - **Whole games:** at least 50 seeded games for each of 3, 4, 5 and 6 players, computer against computer. All finish. After every action, each card is in exactly one place (120, 130, 230 and 240 cards), nobody who is out acts or is targeted, and no view shows a hidden card.
-- **Fairness:** in 100 six-computer games, no seat in turn order is the first one out more than a third of the time.
+- **Fairness:** in 100 six-computer games, no seat, and no place in turn order, is the first one out more than a third of the time.
 - **Strength:** one computer among three random players wins at least 75 of 100 games.
 - **1v1 is unchanged:** all existing tests pass. Only those that check the amount of a last attack may change.
 - **Saves:** a save made by the current version opens. A free-for-all saved and resumed at any point continues identically.
