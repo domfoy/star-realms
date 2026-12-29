@@ -1,11 +1,11 @@
 .start-screen {
   display: flex;
   flex-direction: column;
-  gap: calc(3 * var(--u));
+  gap: calc(2 * var(--u));
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  padding: calc(2 * var(--u));
+  padding: calc(1 * var(--u)) calc(2 * var(--u));
 }
 
 .start-screen h1 {
@@ -15,7 +15,7 @@
 
 .start-screen__columns {
   display: flex;
-  gap: calc(2.5 * var(--u));
+  gap: calc(2 * var(--u));
   align-items: stretch;
   min-height: 0;
 }
@@ -28,7 +28,8 @@
 }
 
 .start-screen__form,
-.start-screen__saves {
+.start-screen__saves,
+.ffa {
   box-sizing: border-box;
   padding: calc(1.6 * var(--u));
   border: calc(0.15 * var(--u)) solid #45537a;
@@ -40,7 +41,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: calc(1.4 * var(--u));
-  width: calc(42 * var(--u));
+  width: max(calc(25 * var(--u)), 190px); /* room on a phone */
 }
 
 .start-screen__form .button {
@@ -58,7 +59,8 @@
   font-size: max(calc(1.2 * var(--u)), 12px);
 }
 
-.name-field input {
+.name-field input,
+.ffa__name {
   box-sizing: border-box;
   width: 100%;
   min-height: max(calc(3.6 * var(--u)), 32px);
@@ -71,7 +73,8 @@
   font-size: max(calc(1.5 * var(--u)), 16px); /* less makes phones zoom in */
 }
 
-.name-field input:focus-visible {
+.name-field input:focus-visible,
+.ffa__name:focus-visible {
   outline: calc(0.25 * var(--u)) solid #ffe45c;
 }
 
@@ -80,7 +83,8 @@
   display: flex;
   flex-direction: column;
   gap: calc(1 * var(--u));
-  width: max(calc(50 * var(--u)), min(430px, 50vw)); /* room on a phone */
+  width: max(calc(30 * var(--u)), 260px); /* room on a phone */
+  min-width: 0; /* and narrower still on a small one */
   height: 0;
   min-height: 100%;
 }
@@ -100,8 +104,11 @@
   list-style: none;
 }
 
+/* The buttons go under the names, which would have no room beside them. */
 .saved-game {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: calc(0.9 * var(--u));
   align-items: center;
   padding: calc(0.8 * var(--u)) calc(1 * var(--u));
@@ -111,7 +118,7 @@
 
 .saved-game__about {
   display: grid;
-  flex: 1;
+  flex: 1 0 100%;
   gap: calc(0.2 * var(--u));
   min-width: 0;
   color: #b9c3da;
@@ -126,9 +133,14 @@
   white-space: nowrap;
 }
 
+.saved-game__about .saved-game__all {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .saved-game .button {
   flex: none;
-  min-width: max(calc(8 * var(--u)), 68px);
+  min-width: max(calc(6 * var(--u)), 60px);
 }
 
 .saved-game .saved-game__delete--sure {

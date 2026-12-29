@@ -1,0 +1,82 @@
+/* The panel and its name fields look as in StartScreen.css. Rows are as low as
+   a finger allows: six of them must fit a phone held sideways. */
+.ffa {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: max(calc(0.6 * var(--u)), 3px);
+  width: max(calc(37 * var(--u)), 320px); /* room on a phone */
+}
+
+.ffa__header {
+  display: flex;
+  gap: calc(0.9 * var(--u));
+  align-items: center;
+}
+
+.ffa__header h2 {
+  flex: 1;
+  font-size: max(calc(1.7 * var(--u)), 14px);
+}
+
+.ffa__header span {
+  font-size: max(calc(1.4 * var(--u)), 13px);
+  font-weight: 700;
+}
+
+.ffa__step {
+  min-width: max(calc(4.4 * var(--u)), 40px);
+}
+
+.ffa__seats {
+  display: grid;
+  gap: max(calc(0.6 * var(--u)), 3px);
+}
+
+.ffa__seat {
+  display: flex;
+  gap: calc(0.9 * var(--u));
+  align-items: center;
+  font-size: max(calc(1.4 * var(--u)), 13px);
+}
+
+.ffa__kind {
+  display: flex;
+  flex: none;
+}
+
+.ffa__kind .button {
+  padding: 0 calc(0.8 * var(--u));
+  border-radius: 0;
+}
+
+.ffa__kind .button:first-child {
+  border-radius: calc(0.6 * var(--u)) 0 0 calc(0.6 * var(--u));
+}
+
+.ffa__kind .button:last-child {
+  border-radius: 0 calc(0.6 * var(--u)) calc(0.6 * var(--u)) 0;
+}
+
+.ffa__kind .button[aria-pressed="true"] {
+  border-color: #fff;
+  background: #1f4fb8;
+}
+
+.ffa .ffa__name {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+}
+
+.ffa__computer {
+  flex: 1;
+  min-width: 0;
+  color: #b9c3da;
+}
+
+.ffa .ffa__start {
+  min-height: max(calc(4.4 * var(--u)), 36px);
+  font-size: max(calc(1.7 * var(--u)), 14px);
+}

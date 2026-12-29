@@ -1,6 +1,8 @@
 import { useId, useState } from "react";
-import type { MatchState, Seat } from "../match/match";
+import type { GameMode } from "../engine";
+import type { MatchSetup, MatchState, Seat } from "../match/match";
 import type { SaveEntry, SaveStore } from "../match/saves";
+import { FreeForAllForm } from "./FreeForAllForm";
 import { MAX_NAME_LENGTH, seatNames } from "./names";
 import "./Screen.css";
 import "./StartScreen.css";
@@ -8,7 +10,7 @@ import "./StartScreen.css";
 /** Starts a game, or takes up one that is not finished. */
 export function StartScreen(props: {
   saves: SaveStore;
-  onStart(seats: Seat[]): void;
+  onStart(setup: Pick<MatchSetup, "mode" | "seats">): void;
   onContinue(match: MatchState): void;
 }) {
   const { saves, onStart, onContinue } = props;
@@ -21,10 +23,13 @@ export function StartScreen(props: {
 
   const start = (names: [string, string], opponent: Seat["kind"]) => {
     const [one, two] = seatNames(...names);
-    onStart([
-      { name: one, kind: "human" },
-      { name: two, kind: opponent },
-    ]);
+    onStart({
+      mode: "standard",
+      seats: [
+        { name: one, kind: "human" },
+        { name: two, kind: opponent },
+      ],
+    });
   };
   const resume = (id: string) => {
     const match = saves.load(id);
@@ -63,6 +68,9 @@ export function StartScreen(props: {
             </button>
           </form>
         </div>
+        <FreeForAllForm
+          onStart={(seats) => onStart({ mode: "freeForAll", seats })}
+        />
         {entries.length > 0 && (
           <section
             className="start-screen__saves"
@@ -121,9 +129,7 @@ function SavedGame(props: {
   return (
     <li className="saved-game">
       <div id={aboutId} className="saved-game__about">
-        {entry.usable && (
-          <strong>{entry.seats.map((seat) => seat.name).join(" and ")}</strong>
-        )}
+        {entry.usable && <Players mode={entry.mode} seats={entry.seats} />}
         <span>
           {broken || !entry.usable
             ? "Can't be opened"
@@ -154,6 +160,18 @@ function SavedGame(props: {
         {sure ? "Sure?" : "Delete"}
       </button>
     </li>
+  );
+}
+
+/** A free-for-all says so, and its many names take the lines they need. */
+function Players(props: { mode: GameMode; seats: Seat[] }) {
+  const names = props.seats.map((seat) => seat.name);
+  return props.mode === "freeForAll" ? (
+    <strong className="saved-game__all">
+      {`Free-for-all: ${names.join(", ")}`}
+    </strong>
+  ) : (
+    <strong>{names.join(" and ")}</strong>
   );
 }
 

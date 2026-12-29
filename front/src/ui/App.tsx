@@ -33,13 +33,12 @@ export function App(props: {
       ) : (
         <StartScreen
           saves={saves}
-          onStart={(seats) =>
+          onStart={(setup) =>
             setMatch(
               createMatch({
+                ...setup,
                 id: newMatchId(),
-                mode: "standard",
                 seed: newSeed(),
-                seats,
                 undo: "turn",
               }),
             )
