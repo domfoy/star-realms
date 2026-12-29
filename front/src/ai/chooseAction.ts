@@ -10,8 +10,8 @@ import type {
   PlayerView,
 } from "../engine";
 
-/** Explorers are worth buying in the first 5 rounds: turns 1 to 10. */
-const LAST_EXPLORER_TURN = 10;
+/** Explorers are worth buying during a player's first turns: this many. */
+const EXPLORER_ROUNDS = 5;
 /** Below this authority, an option that gives authority is preferred. */
 const LOW_AUTHORITY = 15;
 
@@ -63,11 +63,16 @@ function answerChoice(view: GameView, choice: Choice): Action | undefined {
     case "confirmAbility":
       return legalOfType(view, "confirm");
     case "pickPlayer": {
-      const [weakest] = opponentsOf(view).filter((opponent) =>
-        choice.eligible.includes(opponent.id),
-      );
+      const eligible = byThreat(view)
+        .map((opponent) => opponent.id)
+        .filter((id) => choice.eligible.includes(id));
+      const doomed = planWin(view)?.target.id;
+      const target =
+        doomed !== undefined && eligible.includes(doomed)
+          ? doomed
+          : eligible[0];
       return view.legal.find(
-        (a) => a.type === "pickPlayer" && a.player === weakest?.id,
+        (a) => a.type === "pickPlayer" && a.player === target,
       );
     }
     case "destination":
@@ -119,9 +124,14 @@ function cardsToPick(
             eligible.includes(card),
           )
         : [];
-      const bases =
-        inTheWay.length > 0 ? inTheWay : mostExpensiveFirst(view, eligible);
-      return bases.slice(0, max);
+      if (inTheWay.length > 0) return inTheWay.slice(0, max);
+      const leaders = basesOf(byThreat(view).slice(0, 1)).filter((card) =>
+        eligible.includes(card),
+      );
+      return mostExpensiveFirst(
+        view,
+        leaders.length > 0 ? leaders : eligible,
+      ).slice(0, max);
     }
     case "acquireFree":
     case "copyShip":
@@ -313,25 +323,26 @@ function buy(view: GameView): Action | undefined {
 /** The cards on offer that are worth buying at this point of the game. */
 function cardsForSale(view: GameView): CardId[] {
   const row = view.tradeRow.filter((card) => card !== null);
-  return view.explorer !== null && view.turnNumber <= LAST_EXPLORER_TURN
-    ? [...row, view.explorer]
-    : row;
+  const early = view.turnNumber <= EXPLORER_ROUNDS * view.players.length;
+  return view.explorer !== null && early ? [...row, view.explorer] : row;
 }
 
 /**
  * Outposts first: one that is affordable, or a scrap ability that deals with
- * one. Then the other bases.
+ * one. Then the other bases. At each step, the leader's before anyone's.
  */
 function attackBases(view: GameView): Action | undefined {
-  const enemies = opponentsOf(view);
+  const enemies = byThreat(view);
+  const leader = enemies.slice(0, 1);
+  const leaderOutposts = leader.flatMap(outpostsOf);
   const outposts = enemies.flatMap(outpostsOf);
   return (
+    attackBase(view, leaderOutposts) ??
     attackBase(view, outposts) ??
+    scrapForOutpost(view, leaderOutposts) ??
     scrapForOutpost(view, outposts) ??
-    attackBase(
-      view,
-      enemies.flatMap((enemy) => enemy.inPlay.map((c) => c.id)),
-    )
+    attackBase(view, basesOf(leader)) ??
+    attackBase(view, basesOf(enemies))
   );
 }
 
@@ -369,9 +380,9 @@ function attackBase(view: GameView, bases: CardId[]): Action | undefined {
   return view.legal.find((a) => a.type === "attackBase" && a.card === best);
 }
 
-/** Sends all the combat at the weakest player that can be attacked. */
+/** Sends all the combat at the leader, or the next one that can be attacked. */
 function attackPlayer(view: GameView): Action | undefined {
-  for (const target of opponentsOf(view)) {
+  for (const target of byThreat(view)) {
     const attack = view.legal.find(
       (a) => a.type === "attackPlayer" && a.target === target.id,
     );
@@ -456,6 +467,24 @@ function opponentsOf(view: GameView): PlayerView[] {
   return view.players
     .filter((p) => p.side !== side && p.authority > 0)
     .sort((a, b) => a.authority - b.authority);
+}
+
+/**
+ * The same players, the leader first: the most authority, then the next one in
+ * turn order. Going for the weakest would knock players out much sooner.
+ */
+function byThreat(view: GameView): PlayerView[] {
+  const seats = view.players.map((p) => p.id);
+  const mine = seats.indexOf(view.you);
+  const turnsAway = ({ id }: PlayerView) =>
+    (seats.indexOf(id) - mine + seats.length) % seats.length;
+  return opponentsOf(view).sort(
+    (a, b) => b.authority - a.authority || turnsAway(a) - turnsAway(b),
+  );
+}
+
+function basesOf(players: PlayerView[]): CardId[] {
+  return players.flatMap((p) => p.inPlay.map((c) => c.id));
 }
 
 function outpostsOf(player: PlayerView): CardId[] {

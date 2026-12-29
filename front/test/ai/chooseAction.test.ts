@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { chooseAction } from "../../src/ai/chooseAction";
 import { viewFor } from "../../src/engine";
 import type { Action, GameState } from "../../src/engine";
-import { act, find, game, player } from "../engine/helpers";
+import { act, find, freeForAll, game, player } from "../engine/helpers";
 
 function choose(state: GameState): Action {
   const view = viewFor(state, state.choice?.player ?? state.turn.active);
@@ -459,4 +459,134 @@ describe("wins that take planning", () => {
       ability: "scrap",
     });
   });
+});
+
+describe("several opponents", () => {
+  const attack = (target: string, amount: number): Action => ({
+    type: "attackPlayer",
+    target,
+    amount,
+  });
+
+  test("it attacks the leader, not the weakest", () => {
+    const state = freeForAll(3, {
+      combat: 3,
+      tradeRow: [],
+      authority: { "1": 20, "2": 40 },
+    });
+    expect(choose(state)).toEqual(attack("2", 3));
+  });
+
+  test("a tie goes to the next one in turn order", () => {
+    const state = freeForAll(4, { first: "1", combat: 3, tradeRow: [] });
+    expect(choose(state)).toEqual(attack("2", 3));
+  });
+
+  test("it goes round the table for a tie", () => {
+    const state = freeForAll(3, { first: "2", combat: 3, tradeRow: [] });
+    expect(choose(state)).toEqual(attack("0", 3));
+  });
+
+  test("it knocks out who it can, with no more than needed", () => {
+    const state = freeForAll(3, {
+      combat: 6,
+      tradeRow: [],
+      authority: { "1": 4, "2": 40 },
+    });
+    expect(choose(state)).toEqual(attack("1", 4));
+  });
+
+  test("a leader behind an outpost: the next one in the same order", () => {
+    const state = freeForAll(4, {
+      combat: 3,
+      tradeRow: [],
+      authority: { "1": 20, "2": 40, "3": 10 },
+      basesOf: { "2": ["royalRedoubt"] },
+    });
+    expect(choose(state)).toEqual(attack("1", 3));
+  });
+
+  test.each([
+    [20, "2"], // the leader
+    [2, "1"], // the Imperial Fighter's 2 combat knocks them out
+  ])(
+    "a discard goes to the leader, or to who it can knock out (%i)",
+    (authority, target) => {
+      const state = playAll(
+        freeForAll(3, {
+          hand: ["imperialFighter"],
+          authority: { "1": authority, "2": 40 },
+        }),
+      );
+      expect(choose(state)).toEqual({ type: "pickPlayer", player: target });
+    },
+  );
+
+  test("it destroys an outpost of the leader before a dearer one elsewhere", () => {
+    const state = freeForAll(3, {
+      combat: 5,
+      tradeRow: [],
+      authority: { "1": 20, "2": 40 },
+      basesOf: { "1": ["defenseCenter"], "2": ["tradingPost"] },
+    });
+    expect(choose(state)).toEqual({
+      type: "attackBase",
+      card: find(state, "tradingPost"),
+    });
+  });
+
+  test("it destroys an outpost elsewhere before a plain base of the leader", () => {
+    const state = freeForAll(3, {
+      combat: 5,
+      tradeRow: [],
+      authority: { "1": 20, "2": 40 },
+      basesOf: { "1": ["tradingPost"], "2": ["theHive"] },
+    });
+    expect(choose(state)).toEqual({
+      type: "attackBase",
+      card: find(state, "tradingPost"),
+    });
+  });
+
+  test("it scraps for the leader's outpost before a weaker one elsewhere", () => {
+    const state = freeForAll(3, {
+      bases: ["portOfCall"],
+      tradeRow: [],
+      authority: { "1": 20, "2": 40 },
+      basesOf: { "1": ["tradingPost"], "2": ["royalRedoubt"] },
+    });
+    const scrap = choose(state);
+    expect(scrap).toEqual({
+      type: "useAbility",
+      card: find(state, "portOfCall"),
+      ability: "scrap",
+    });
+    const asked = act(state, scrap);
+    expect(choose(asked)).toEqual(picked(asked, "royalRedoubt"));
+  });
+
+  test("it destroys a base of the leader before a dearer one elsewhere", () => {
+    const state = playAll(
+      freeForAll(3, {
+        hand: ["missileMech"],
+        authority: { "1": 20, "2": 40 },
+        basesOf: { "1": ["theHive"], "2": ["blobWheel"] },
+      }),
+    );
+    expect(choose(state)).toEqual(picked(state, "blobWheel"));
+  });
+
+  test.each([
+    [3, 15, "acquire"],
+    [3, 16, "endTurn"],
+    [6, 30, "acquire"],
+    [6, 31, "endTurn"],
+  ])(
+    "with %i players on turn %i, with only an Explorer to buy: %s",
+    (players, turn, type) => {
+      const state = freeForAll(players, { trade: 2, tradeRow: [] });
+      state.turn.number = turn;
+      expect(choose(state).type).toBe(type);
+    },
+  );
 });
